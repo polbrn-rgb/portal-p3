@@ -36,6 +36,7 @@ import type { Responsavel } from '../../domain/listas';
 import { observarIccs } from '../../data/icc';
 import type { Icc } from '../../domain/icc';
 import { DetalheIcc, FormIcc, ListaIccP3 } from './IccP3';
+import { Mensagem } from '../Mensagem';
 
 const CURTO: Record<string, string> = { cbsd1: 'Cb/Sd 1', cbsd2: 'Cb/Sd 2', cbsd3: 'Cb/Sd 3', sgt1: 'Sgt 1', sgt2: 'Sgt 2' };
 
@@ -243,11 +244,7 @@ function FormEap({ existente }: { existente?: Eap }) {
           </Campo>
         </div>
 
-        {erroGeral && (
-          <p className="mensagem erro" role="alert">
-            {erroGeral}
-          </p>
-        )}
+        <Mensagem tipo="erro">{erroGeral}</Mensagem>
         <div className="acoes-linha">
           <a className="botao secundario" href={existente ? `#/aperfeicoamento/${existente.id}` : '#/aperfeicoamento'}>
             Cancelar
@@ -468,11 +465,7 @@ function ExcluirEap({ id, titulo }: { id: string; titulo: string }) {
           🗑️ Excluir EAP
         </button>
       )}
-      {erro && (
-        <p className="mensagem erro" role="alert">
-          {erro}
-        </p>
-      )}
+      <Mensagem tipo="erro">{erro}</Mensagem>
     </div>
   );
 }

@@ -23,6 +23,7 @@ import { db } from '../../lib/firebase';
 import { cutucarMotor } from '../../lib/motor';
 import { useAoVivo } from '../../lib/useAoVivo';
 import { Campo } from '../Campo';
+import { Mensagem } from '../Mensagem';
 
 const SIGLA = Object.fromEntries(UNIDADES.map((u) => [u.id, u.id === 'ft' ? 'FT' : u.sigla.replace(' CIA', '')]));
 const ICONE = { gravado: '✅', enviado: '⏳', erro: '❌', pendente: '·', atrasado: '🔴' } as const;
@@ -73,11 +74,7 @@ export function DocumentosMensais() {
           <input type="month" value={mesRef} onChange={(e) => e.target.value && setMesRef(e.target.value)} />
         </Campo>
       </div>
-      {aviso && (
-        <p className="mensagem aviso" role="status">
-          {aviso}
-        </p>
-      )}
+      <Mensagem tipo="aviso">{aviso}</Mensagem>
       {producao.erro && (
         <p className="mensagem erro" role="alert">
           {producao.erro}

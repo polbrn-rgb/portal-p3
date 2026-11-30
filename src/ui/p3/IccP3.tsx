@@ -18,6 +18,7 @@ import { cutucarMotor } from '../../lib/motor';
 import { irPara } from '../../lib/navegacao';
 import { useAoVivo } from '../../lib/useAoVivo';
 import { Campo } from '../Campo';
+import { Mensagem } from '../Mensagem';
 
 const ICONE = { gravado: '✅', enviado: '⏳', erro: '❌', pendente: '·', atrasado: '🔴' } as const;
 const CIAS = UNIDADES.filter((u) => ['1cia', '2cia', '3cia', '4cia', '5cia', '6cia', 'ft'].includes(u.id));
@@ -103,11 +104,7 @@ export function FormIcc() {
           <input type="file" accept="application/pdf,.pdf" onChange={(e) => setPdf(e.target.files?.[0] ?? null)} />
         </Campo>
       </div>
-      {erro && (
-        <p className="mensagem erro" role="alert">
-          {erro}
-        </p>
-      )}
+      <Mensagem tipo="erro">{erro}</Mensagem>
       <div className="barra-acoes">
         <a className="botao secundario" href="#/aperfeicoamento">
           Cancelar

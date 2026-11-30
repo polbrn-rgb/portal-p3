@@ -3,6 +3,7 @@ import { hojeISO } from '../domain/datas';
 import type { Demanda } from '../domain/demanda';
 import type { Encaminhamento } from '../domain/encaminhamento';
 import { montarCsv } from '../domain/exportar';
+import { entregarAoAparelho } from '../lib/entregar';
 
 /**
  * Lê todas as demandas e respostas e baixa a planilha de backup.
@@ -21,13 +22,6 @@ export async function baixarPlanilha(db: Firestore): Promise<number> {
     hoje,
   );
 
-  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `portal-p3-backup-${hoje}.csv`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  entregarAoAparelho(`portal-p3-backup-${hoje}.csv`, csv, 'text/csv;charset=utf-8');
   return demandas.size;
 }

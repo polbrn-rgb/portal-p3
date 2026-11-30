@@ -10,6 +10,7 @@ import { cutucarMotor } from '../../lib/motor';
 import { useAoVivo } from '../../lib/useAoVivo';
 import { baixarXlsx } from '../../lib/xlsx';
 import { Campo } from '../Campo';
+import { Mensagem } from '../Mensagem';
 
 // Operações → Banco de dados: tudo o que o portal guarda (produção, flagrantes, Documentos Mensais e RAC), por Cia
 // e por mês. Serve para conferir o que falta, consultar qualquer número e baixar a cópia completa.
@@ -107,11 +108,7 @@ export function BancoDados() {
           </button>
         </div>
       </div>
-      {erro && (
-        <p className="mensagem erro" role="alert">
-          {erro}
-        </p>
-      )}
+      <Mensagem tipo="erro">{erro}</Mensagem>
       {aviso && <p className="mensagem aviso">{aviso}</p>}
 
       {fontes && (

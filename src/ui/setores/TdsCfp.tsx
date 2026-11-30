@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { buscarPolicial } from '../../data/efetivo';
 import { apagarFotosTds, cadastrarPolicial, enviarFotosTds, observarFotosDoCfp } from '../../data/tds';
 import { formatarData, hojeISO } from '../../domain/datas';
@@ -22,13 +22,13 @@ import { DIAS_NO_SISTEMA, textoApagaEm } from '../../domain/fotos';
 import { db } from '../../lib/firebase';
 import { reduzirFoto, type FotoReduzida } from '../../lib/imagem';
 import { useAoVivo } from '../../lib/useAoVivo';
+import { useFotosEscolhidas } from '../../lib/useFotosEscolhidas';
 import { meuRE } from '../../lib/quemSou';
 import { Campo } from '../Campo';
+import { Mensagem } from '../Mensagem';
 
 const CHAVE_RE = 'portalp3.reCfp';
 const MANUAL_VAZIO: DadosManuais = { posto: '', nomeGuerra: '', nomeCompleto: '', telefone: '' };
-
-type Escolhida = { arquivo: File; url: string };
 
 function lerRE(): string {
   try {
@@ -47,14 +47,13 @@ export function TdsCfp() {
   const [manual, setManual] = useState<DadosManuais>(MANUAL_VAZIO);
   const [data, setData] = useState(hojeISO);
   const [assunto, setAssunto] = useState('');
-  const [escolhidas, setEscolhidas] = useState<Escolhida[]>([]);
+  const { escolhidas, escolher: juntar, tirar, limpar } = useFotosEscolhidas();
   const [erros, setErros] = useState<ErrosEnvioTds & ErrosManuais>({});
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
   const [etapa, setEtapa] = useState('');
   const [confirmarId, setConfirmarId] = useState('');
   const [apagandoId, setApagandoId] = useState('');
-  const urls = useRef<string[]>([]);
 
   const mes = mesDe(data || hojeISO());
   const fotos = useAoVivo<FotoTds[]>(
@@ -87,16 +86,8 @@ export function TdsCfp() {
     };
   }, [chave]);
 
-  useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
-
   function escolher(lista: FileList | null) {
-    if (!lista?.length) return;
-    const novas = Array.from(lista).map((arquivo) => {
-      const url = URL.createObjectURL(arquivo);
-      urls.current.push(url);
-      return { arquivo, url };
-    });
-    setEscolhidas((atual) => [...atual, ...novas]);
+    if (!juntar(lista)) return;
     setErros((e) => ({ ...e, fotos: undefined }));
     setAviso('');
   }
@@ -113,11 +104,6 @@ export function TdsCfp() {
       setErro('Não foi possível apagar a foto. Verifique a conexão e tente de novo.');
     }
     setApagandoId('');
-  }
-
-  function tirar(url: string) {
-    URL.revokeObjectURL(url);
-    setEscolhidas((atual) => atual.filter((x) => x.url !== url));
   }
 
   async function enviar() {
@@ -163,8 +149,7 @@ export function TdsCfp() {
       } catch {
         /* sem armazenamento: segue */
       }
-      escolhidas.forEach((x) => URL.revokeObjectURL(x.url));
-      setEscolhidas([]);
+      limpar();
       setAssunto('');
       setAviso(
         feitas === reduzidas.length
@@ -272,16 +257,8 @@ export function TdsCfp() {
         )}
       </div>
 
-      {erro && (
-        <p className="mensagem erro" role="alert">
-          {erro}
-        </p>
-      )}
-      {aviso && (
-        <p className="mensagem aviso" role="status">
-          {aviso}
-        </p>
-      )}
+      <Mensagem tipo="erro">{erro}</Mensagem>
+      <Mensagem tipo="aviso">{aviso}</Mensagem>
       <div className="barra-acoes">
         <button className="botao destaque" type="button" disabled={!!etapa} onClick={enviar}>
           {etapa || 'Enviar fotos'}

@@ -17,6 +17,7 @@ import {
 import { UNIDADES, type UnidadeId } from '../../domain/unidades';
 import { db } from '../../lib/firebase';
 import { Campo } from '../Campo';
+import { Mensagem } from '../Mensagem';
 
 // Sala de Operações do batalhão (subordinada à P/3) → Resultados das Cias: o que as Salas de Operações das
 // Cias/FT lançaram no período. Para economizar a cota do Firebase, lê uma vez quando a sub-aba é aberta e de
@@ -99,11 +100,7 @@ export function ResultadosCias() {
           {estado.carregando ? 'Consultando…' : 'Consultar'}
         </button>
       </form>
-      {erroForm && (
-        <p className="mensagem erro" role="alert">
-          {erroForm}
-        </p>
-      )}
+      <Mensagem tipo="erro">{erroForm}</Mensagem>
       {estado.erro && (
         <p className="mensagem erro" role="alert">
           {estado.erro}

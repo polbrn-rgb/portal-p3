@@ -10,6 +10,7 @@ import { siglaDoDestino } from '../../domain/unidades';
 import { db } from '../../lib/firebase';
 import { useAoVivo } from '../../lib/useAoVivo';
 import { useDemandasAbertas } from '../../lib/useDemandasAbertas';
+import { Mensagem } from '../Mensagem';
 
 type Aba = 'abertas' | 'concluidas';
 const FILTROS: (Situacao | 'todas')[] = ['todas', 'atrasado', 'vence_hoje', 'cia_atrasada', 'respondida', 'em_aberto'];
@@ -132,16 +133,8 @@ export function ListaDemandas({ filtroInicial = 'todas' }: { filtroInicial?: Sit
           </a>
         </div>
       </div>
-      {avisoBackup && (
-        <p className="mensagem aviso" role="status">
-          {avisoBackup}
-        </p>
-      )}
-      {avisoExclusao && (
-        <p className="mensagem aviso" role="status">
-          {avisoExclusao}
-        </p>
-      )}
+      <Mensagem tipo="aviso">{avisoBackup}</Mensagem>
+      <Mensagem tipo="aviso">{avisoExclusao}</Mensagem>
 
       <div className="abas" role="tablist">
         <button type="button" role="tab" aria-selected={aba === 'abertas'} onClick={() => setAba('abertas')}>
@@ -179,11 +172,7 @@ export function ListaDemandas({ filtroInicial = 'todas' }: { filtroInicial?: Sit
         )}
       </div>
 
-      {erro && (
-        <p className="mensagem erro" role="alert">
-          {erro}
-        </p>
-      )}
+      <Mensagem tipo="erro">{erro}</Mensagem>
       {carregando && <p className="carregando">Carregando…</p>}
       {!carregando && !erro && visiveis.length === 0 && <p className="vazio">Nenhuma demanda encontrada.</p>}
 

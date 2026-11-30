@@ -12,6 +12,7 @@ import {
 import { db } from '../../lib/firebase';
 import { irPara } from '../../lib/navegacao';
 import { Campo } from '../Campo';
+import { Mensagem } from '../Mensagem';
 
 /** Lançar uma pendente de SEI (texto colado) ou de Ordem Verbal. */
 export function FormPendente({ tipo }: { tipo: TipoManual }) {
@@ -88,11 +89,7 @@ export function FormPendente({ tipo }: { tipo: TipoManual }) {
         <p className="ajuda-pendentes">Opcional, até 10 MB. As Cias da demanda também podem baixar; ele é apagado quando a demanda é finalizada.</p>
       </fieldset>
 
-      {erroGeral && (
-        <p className="mensagem erro" role="alert">
-          {erroGeral}
-        </p>
-      )}
+      <Mensagem tipo="erro">{erroGeral}</Mensagem>
 
       <div className="barra-acoes">
         <a className="botao secundario" href="#/pendentes">

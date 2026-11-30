@@ -1,7 +1,7 @@
 import { observarDespachosCgp } from '../../data/despachos';
 import type { DespachoCgp } from '../../domain/despacho';
 import { DespachosDaMissao, FormDespacho } from './DespachoCgp';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import {
   anexarOrdemLink,
   anexarOrdemPdf,
@@ -21,9 +21,10 @@ import {
   observarRecadosCgp,
   type RecadoCgp,
 } from '../../data/cgp';
-import { entregarAoAparelho } from '../../data/arquivos';
+import { entregarAoAparelho } from '../../lib/entregar';
 import { useHash } from '../../lib/navegacao';
 import { useAoVivo } from '../../lib/useAoVivo';
+import { useFotosEscolhidas } from '../../lib/useFotosEscolhidas';
 import {
   diasDoPeriodo,
   idMissaoCgp,
@@ -54,6 +55,7 @@ import { encaminharFotoP3, observarEncaminhadasDaCia } from '../../data/fotosEnc
 import { DIAS_NO_SISTEMA, textoApagaEm } from '../../domain/fotos';
 import { quemSou } from '../../lib/quemSou';
 import { Campo } from '../Campo';
+import { Mensagem } from '../Mensagem';
 
 const autor = (unidade: UnidadeId) => quemSou() ?? UNIDADES.find((u) => u.id === unidade)?.sigla ?? unidade;
 const periodoTexto = (m: { inicio: string; fim: string }) =>
@@ -181,11 +183,7 @@ export function EnviarAoCgp(p: {
       <CamposPeriodoCgp periodo={periodo} aoMudar={setPeriodo} erros={erros} />
       <EscolherOrdem valor={ordem} aoMudar={(v) => { setOrdem(v); setErroOrdem(''); }} erro={erroOrdem} opcional />
       {progresso && <p className="item-info" role="status">{progresso}</p>}
-      {erro && (
-        <p className="mensagem erro" role="alert">
-          {erro}
-        </p>
-      )}
+      <Mensagem tipo="erro">{erro}</Mensagem>
       <div className="acoes-linha">
         <button className="botao secundario" type="button" disabled={ocupado} onClick={() => setAberto(false)}>
           Cancelar
@@ -560,11 +558,7 @@ function MissoesCgp(p: { unidade: UnidadeId; lista: MissaoCgp[]; carregando: boo
           Hoje
         </button>
       </div>
-      {aviso && (
-        <p className="mensagem aviso" role="status">
-          {aviso}
-        </p>
-      )}
+      <Mensagem tipo="aviso">{aviso}</Mensagem>
       {p.erro && <p className="mensagem erro">{p.erro}</p>}
       {p.carregando && <p className="carregando">Carregando…</p>}
       <h3>{dia === hojeISO() ? 'Missões de hoje' : `Missões de ${formatarData(dia)}`}</h3>
@@ -649,11 +643,7 @@ function RecadosCgp({ unidade, recados }: { unidade: UnidadeId; recados: RecadoC
             </button>
           </div>
         </form>
-        {aviso && (
-          <p className="mensagem aviso" role="status">
-            {aviso}
-          </p>
-        )}
+        <Mensagem tipo="aviso">{aviso}</Mensagem>
         {recados.length === 0 && <p className="vazio">Nenhum recado enviado.</p>}
       </section>
       {recados.length > 0 && <ListaRecadosCgp unidade={unidade} recados={recados} podeApagar />}
@@ -661,7 +651,6 @@ function RecadosCgp({ unidade, recados }: { unidade: UnidadeId; recados: RecadoC
   );
 }
 
-type Escolhida = { arquivo: File; url: string };
 const DADOS_VAZIOS: DadosFotoCgp = { descricao: '', local: '', observacao: '' };
 
 function FotosCgp({ unidade, fotos, carregando, podeEncaminhar }: { unidade: UnidadeId; fotos: FotoCgp[]; carregando: boolean; podeEncaminhar: boolean }) {
@@ -674,31 +663,19 @@ function FotosCgp({ unidade, fotos, carregando, podeEncaminhar }: { unidade: Uni
   const faltamEncaminhar = fotos.filter((f) => !jaFoi.has(f.id));
   const [encaminhando, setEncaminhando] = useState('');
   const [dados, setDados] = useState<DadosFotoCgp>(DADOS_VAZIOS);
-  const [escolhidas, setEscolhidas] = useState<Escolhida[]>([]);
+  const { escolhidas, escolher: juntar, tirar, limpar } = useFotosEscolhidas();
   const [erros, setErros] = useState<ErrosFotoCgp>({});
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
   const [etapa, setEtapa] = useState('');
   const [confirmarId, setConfirmarId] = useState('');
-  const urls = useRef<string[]>([]);
-  useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
 
   function escolher(lista: FileList | null) {
-    if (!lista?.length) return;
-    const novas = Array.from(lista).map((arquivo) => {
-      const url = URL.createObjectURL(arquivo);
-      urls.current.push(url);
-      return { arquivo, url };
-    });
-    setEscolhidas((a) => [...a, ...novas]);
+    if (!juntar(lista)) return;
     setErros((e) => ({ ...e, fotos: undefined }));
     setAviso('');
   }
 
-  function tirar(url: string) {
-    URL.revokeObjectURL(url);
-    setEscolhidas((a) => a.filter((x) => x.url !== url));
-  }
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
@@ -715,8 +692,7 @@ function FotosCgp({ unidade, fotos, carregando, podeEncaminhar }: { unidade: Uni
         reduzidas.push(await reduzirFoto(x.arquivo));
       }
       const feitas = await enviarFotosCgp(db, unidade, dados, reduzidas, autor(unidade), (n) => setEtapa(`Enviando ${n} de ${reduzidas.length}…`));
-      escolhidas.forEach((x) => URL.revokeObjectURL(x.url));
-      setEscolhidas([]);
+      limpar();
       setDados(DADOS_VAZIOS);
       setAviso(`${feitas} foto(s) importada(s).`);
     } catch {
@@ -727,13 +703,7 @@ function FotosCgp({ unidade, fotos, carregando, podeEncaminhar }: { unidade: Uni
 
   async function baixar(f: FotoCgp) {
     try {
-      const bytes = base64ParaBytes(await lerFotoCgp(db, f.id));
-      const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'image/jpeg' }));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = nomeArquivoFotoCgp(f);
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      entregarAoAparelho(nomeArquivoFotoCgp(f), base64ParaBytes(await lerFotoCgp(db, f.id)), 'image/jpeg');
     } catch {
       setErro('Não foi possível baixar a foto.');
     }
@@ -809,16 +779,8 @@ function FotosCgp({ unidade, fotos, carregando, podeEncaminhar }: { unidade: Uni
           </button>
         </div>
       </form>
-      {aviso && (
-        <p className="mensagem aviso" role="status">
-          {aviso}
-        </p>
-      )}
-      {erro && (
-        <p className="mensagem erro" role="alert">
-          {erro}
-        </p>
-      )}
+      <Mensagem tipo="aviso">{aviso}</Mensagem>
+      <Mensagem tipo="erro">{erro}</Mensagem>
       <h3>Fotos importadas ({fotos.length})</h3>
       <p className="item-info">
         Cada foto fica {DIAS_NO_SISTEMA} dias no sistema depois de importada e então é apagada sozinha. Baixe antes desse prazo.

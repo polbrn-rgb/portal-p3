@@ -1,5 +1,6 @@
 import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, type Firestore } from 'firebase/firestore';
 import { dividirEmPartes, type ArquivoRef } from '../domain/icc';
+import { entregarAoAparelho } from '../lib/entregar';
 
 // Arquivos (PDF) guardados no próprio banco, em partes de até ~700 KB: arquivos/{id} e arquivos/{id}/partes/{n}.
 // Só a P/3 envia e apaga; a P/3 e as Cias baixam.
@@ -50,17 +51,6 @@ export function base64ParaBlob(base64: string, tipo: string): Blob {
   return new Blob([bytes], { type: tipo });
 }
 
-/** Entrega o arquivo ao navegador (também no celular). */
-export function entregarAoAparelho(nome: string, blob: Blob): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = nome;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
 
 /** Baixa e entrega o arquivo ao navegador (também no celular). */
 export async function salvarNoAparelho(db: Firestore, id: string): Promise<void> {

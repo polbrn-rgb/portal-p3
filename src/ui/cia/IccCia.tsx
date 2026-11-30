@@ -8,6 +8,7 @@ import { db } from '../../lib/firebase';
 import { cutucarMotor } from '../../lib/motor';
 import { quemSou } from '../../lib/quemSou';
 import { Campo } from '../Campo';
+import { Mensagem } from '../Mensagem';
 
 const ROTULO = { gravado: '✅ Na planilha', enviado: '⏳ Enviado', erro: '❌ Erro ao gravar', pendente: 'Pendente', atrasado: 'Atrasado' } as const;
 const CHAVE_NOME = 'portalp3.respondidoPor';
@@ -118,16 +119,8 @@ function CartaoIccCia(p: { icc: Icc; unidade: UnidadeId; resposta?: RespostaIcc 
           A P/3 foi avisada: {resposta.erro}
         </p>
       )}
-      {erro && (
-        <p className="mensagem erro" role="alert">
-          {erro}
-        </p>
-      )}
-      {aviso && (
-        <p className="mensagem aviso" role="status">
-          {aviso}
-        </p>
-      )}
+      <Mensagem tipo="erro">{erro}</Mensagem>
+      <Mensagem tipo="aviso">{aviso}</Mensagem>
       <div className="acoes-linha">
         <button className="botao destaque" type="button" disabled={ocupado === 'enviando'} onClick={enviar}>
           {ocupado === 'enviando' ? 'Enviando…' : resposta ? 'Atualizar envio' : 'Enviar'}

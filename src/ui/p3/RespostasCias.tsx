@@ -6,6 +6,7 @@ import { siglaDoDestino, UNIDADES } from '../../domain/unidades';
 import { db } from '../../lib/firebase';
 import { useAoVivo } from '../../lib/useAoVivo';
 import { Campo } from '../Campo';
+import { Mensagem } from '../Mensagem';
 
 const ORDEM = UNIDADES.map((u) => u.id as string);
 
@@ -71,11 +72,7 @@ function RespostaCia({ enc }: { enc: Encaminhamento }) {
       {enc.status === 'devolvido' && enc.motivoDevolucao && (
         <p className="mensagem aviso-devolvido">Devolvido: {enc.motivoDevolucao}</p>
       )}
-      {erro && (
-        <p className="mensagem erro" role="alert">
-          {erro}
-        </p>
-      )}
+      <Mensagem tipo="erro">{erro}</Mensagem>
 
       {enc.status === 'respondido' && !devolvendo && (
         <div className="acoes-linha">

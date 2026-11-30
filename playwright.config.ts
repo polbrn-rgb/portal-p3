@@ -12,6 +12,8 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:4173',
     trace: 'on-first-retry',
+    // Sem idioma UTF-8 no sistema, o Chromium troca nomes de arquivo com acento (ç, ã, ª) por "download".
+    launchOptions: { env: { ...process.env, LANG: process.env.LANG || 'C.UTF-8' } },
   },
   // Todo teste roda em tela de celular e de computador.
   projects: [

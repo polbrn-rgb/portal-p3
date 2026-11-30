@@ -5,22 +5,13 @@ import { hojeISO } from '../../domain/datas';
 import { DIAS_NO_SISTEMA, textoApagaEm } from '../../domain/fotos';
 import { quandoFoi } from '../../domain/recado';
 import { UNIDADES, type UnidadeId } from '../../domain/unidades';
+import { entregarAoAparelho } from '../../lib/entregar';
 import { db } from '../../lib/firebase';
 import { base64ParaBytes } from '../../lib/imagem';
 import { useAoVivo } from '../../lib/useAoVivo';
 import { zip } from '../../lib/xlsx';
 import { Campo } from '../Campo';
-
-function entregar(nome: string, dados: Uint8Array, tipo: string) {
-  const url = URL.createObjectURL(new Blob([dados as BlobPart], { type: tipo }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = nome;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
+import { Mensagem } from '../Mensagem';
 
 const siglaDe = (id: UnidadeId) => UNIDADES.find((u) => u.id === id)?.sigla ?? id;
 
@@ -61,7 +52,7 @@ export function FotosCias() {
   async function baixarUma(f: FotoEncaminhada) {
     limparMensagens();
     try {
-      entregar(nomeArquivoFotoCgp(f), base64ParaBytes(await lerFotoEncaminhada(db, f.id)), 'image/jpeg');
+      entregarAoAparelho(nomeArquivoFotoCgp(f), base64ParaBytes(await lerFotoEncaminhada(db, f.id)), 'image/jpeg');
     } catch {
       setErro('Não foi possível baixar a foto.');
     }
@@ -79,7 +70,7 @@ export function FotosCias() {
         arquivos.push({ nome: nomes[i], dados: base64ParaBytes(await lerFotoEncaminhada(db, f.id)) });
       }
       const nome = `Fotos das Cias ${cia === 'todas' ? '' : siglaDe(cia) + ' '}${hojeISO()}.zip`;
-      entregar(nome, zip(arquivos), 'application/zip');
+      entregarAoAparelho(nome, zip(arquivos), 'application/zip');
       setBaixadas(ordem.map((f) => f.id));
       setAviso(`${ordem.length} foto(s) baixada(s) em "${nome}". Confira o arquivo antes de apagar do sistema.`);
     } catch {
@@ -158,16 +149,8 @@ export function FotosCias() {
           )}
         </div>
       )}
-      {erro && (
-        <p className="mensagem erro" role="alert">
-          {erro}
-        </p>
-      )}
-      {aviso && (
-        <p className="mensagem aviso" role="status">
-          {aviso}
-        </p>
-      )}
+      <Mensagem tipo="erro">{erro}</Mensagem>
+      <Mensagem tipo="aviso">{aviso}</Mensagem>
 
       {grupos.map((g) => (
         <article key={g.unidade.id} className="cartao grupo" aria-label={g.unidade.sigla}>
