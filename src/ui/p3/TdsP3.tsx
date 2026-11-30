@@ -5,9 +5,11 @@ import { agruparPorCfp, caminhoNoZip, FOTOS_POR_MES, mesAnterior, mesDe, nomeMes
 import { DIAS_NO_SISTEMA, textoApagaEm } from '../../domain/fotos';
 import { db } from '../../lib/firebase';
 import { base64ParaBytes } from '../../lib/imagem';
+import { entregarAoAparelho } from '../../lib/entregar';
 import { useAoVivo } from '../../lib/useAoVivo';
 import { zip } from '../../lib/xlsx';
 import { Campo } from '../Campo';
+import { Mensagem } from '../Mensagem';
 
 function ultimosMeses(quantos = 12): string[] {
   const lista = [mesDe(hojeISO())];
@@ -17,17 +19,6 @@ function ultimosMeses(quantos = 12): string[] {
 
 function megas(caracteres: number): string {
   return `${((caracteres * 0.75) / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
-}
-
-function entregar(nome: string, dados: Uint8Array) {
-  const url = URL.createObjectURL(new Blob([dados as BlobPart], { type: 'application/zip' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = nome;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 /** Aba CFP → TDS da P/3: fotos do mês por CFP, baixar tudo em .zip e apagar do sistema. */
@@ -66,7 +57,7 @@ export function TdsP3() {
         setBaixando(`Baixando ${i + 1} de ${todas.length}…`);
         arquivos.push({ nome: `TDS ${mes}/${caminhoNoZip(f)}`, dados: base64ParaBytes(await lerFotoTds(db, f.id)) });
       }
-      entregar(nomeZip(mes), zip(arquivos));
+      entregarAoAparelho(nomeZip(mes), zip(arquivos), 'application/zip');
       setBaixadas({ mes, ids: todas.map((f) => f.id) });
       setAviso(`${todas.length} foto(s) baixada(s) em "${nomeZip(mes)}". Confira o arquivo antes de apagar do sistema.`);
     } catch {
@@ -159,16 +150,8 @@ export function TdsP3() {
           )}
         </div>
       )}
-      {erro && (
-        <p className="mensagem erro" role="alert">
-          {erro}
-        </p>
-      )}
-      {aviso && (
-        <p className="mensagem aviso" role="status">
-          {aviso}
-        </p>
-      )}
+      <Mensagem tipo="erro">{erro}</Mensagem>
+      <Mensagem tipo="aviso">{aviso}</Mensagem>
 
       {grupos.map((g) => (
         <article key={g.re} className="cartao grupo" aria-label={`${g.cfp.posto} ${g.cfp.nomeGuerra}`}>

@@ -24,6 +24,7 @@ import { siglaDoDestino, UNIDADES, type UnidadeId } from '../../domain/unidades'
 import { db } from '../../lib/firebase';
 import { useAoVivo } from '../../lib/useAoVivo';
 import { Campo, Obrigatorio } from '../Campo';
+import { Mensagem } from '../Mensagem';
 
 type PropsPedido = { demanda: Demanda; aoFechar: () => void; anterior?: PedidoEfetivo };
 
@@ -142,11 +143,7 @@ export function FormPedidoEfetivo({ demanda, aoFechar, anterior }: PropsPedido) 
           Cia que já respondeu volta a ver como pendente, com os policiais que já tinha mandado.
         </p>
       )}
-      {erroGeral && (
-        <p className="mensagem erro" role="alert">
-          {erroGeral}
-        </p>
-      )}
+      <Mensagem tipo="erro">{erroGeral}</Mensagem>
       <div className="acoes-linha">
         <button className="botao secundario" type="button" onClick={aoFechar} disabled={enviando}>
           Cancelar

@@ -23,6 +23,7 @@ import { db } from '../../lib/firebase';
 import { irPara } from '../../lib/navegacao';
 import { quemSou } from '../../lib/quemSou';
 import { Campo } from '../Campo';
+import { Mensagem } from '../Mensagem';
 
 const CHAVE_NOME = 'portalp3.respondidoPor';
 
@@ -274,11 +275,7 @@ export function PreencherEfetivo({ s }: { s: SolicitacaoEfetivo }) {
         </Campo>
       </div>
 
-      {erro && (
-        <p className="mensagem erro" role="alert">
-          {erro}
-        </p>
-      )}
+      <Mensagem tipo="erro">{erro}</Mensagem>
       {enviado && (
         <p className="mensagem aviso" role="status">
           Efetivo enviado para a P/3. Se precisar, corrija e envie de novo.

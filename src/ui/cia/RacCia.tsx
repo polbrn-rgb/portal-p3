@@ -47,6 +47,7 @@ import { quemSou } from '../../lib/quemSou';
 import { Campo } from '../Campo';
 import { PreviaRac } from '../PreviaRac';
 import { baixarRacDaUnidade } from '../../lib/racApresentacao';
+import { Mensagem } from '../Mensagem';
 
 export const ROTULO_SITUACAO_RAC: Record<SituacaoRac, string> = { enviado: '✅ Enviado', rascunho: '📝 Rascunho', pendente: 'Pendente', atrasado: 'Atrasado' };
 const CLASSE_SITUACAO: Record<SituacaoRac, string> = { enviado: 'gravado', rascunho: 'enviado', pendente: 'pendente', atrasado: 'atrasado' };
@@ -347,16 +348,8 @@ export function FormRacCia(p: { unidade: UnidadeId; mes: RacMes; racs: RacSalvo[
         </Campo>
       </div>
 
-      {erro && (
-        <p className="mensagem erro" role="alert">
-          {erro}
-        </p>
-      )}
-      {aviso && (
-        <p className="mensagem aviso" role="status">
-          {aviso}
-        </p>
-      )}
+      <Mensagem tipo="erro">{erro}</Mensagem>
+      <Mensagem tipo="aviso">{aviso}</Mensagem>
 
       <div className="barra-acoes">
         <a className="botao secundario" href="#/rac">

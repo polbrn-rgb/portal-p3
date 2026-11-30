@@ -8,6 +8,7 @@ import { auth, db } from '../../lib/firebase';
 import { baixarDespachoPdf } from '../../lib/despachoPdf';
 import { meuRE, quemSou } from '../../lib/quemSou';
 import { Campo } from '../Campo';
+import { Mensagem } from '../Mensagem';
 
 /** Quadro para assinar com o dedo (ou mouse). Devolve o PNG ('' = em branco). */
 function AssinaturaDedo({ aoMudar, erro }: { aoMudar: (png: string) => void; erro?: string }) {
@@ -208,11 +209,7 @@ export function FormDespacho({ missao, aoFechar }: { missao: MissaoCgp; aoFechar
         <input value={assinante} placeholder="Posto/graduação RE Nome" onChange={(e) => setAssinante(e.target.value)} />
       </Campo>
       <AssinaturaDedo aoMudar={setAssinatura} erro={erros.assinatura} />
-      {erro && (
-        <p className="mensagem erro" role="alert">
-          {erro}
-        </p>
-      )}
+      <Mensagem tipo="erro">{erro}</Mensagem>
       <div className="barra-acoes">
         <button className="botao secundario" type="button" onClick={aoFechar} disabled={ocupado}>
           Cancelar
@@ -280,11 +277,7 @@ export function DespachosDaMissao({ despachos, podeApagar }: { despachos: Despac
           </li>
         ))}
       </ul>
-      {aviso && (
-        <p className="mensagem erro" role="alert">
-          {aviso}
-        </p>
-      )}
+      <Mensagem tipo="erro">{aviso}</Mensagem>
     </div>
   );
 }

@@ -9,6 +9,7 @@ import { auth } from '../lib/firebase';
 import { pedirTrocaDeSenha } from '../lib/motor';
 import { Topo } from './Topo';
 import { Campo } from './Campo';
+import { Mensagem } from './Mensagem';
 
 const CHAVE_ULTIMA = 'portalp3.ultimaConta';
 
@@ -107,16 +108,8 @@ function LoginRE() {
       <Campo rotulo="Senha" erro={erros.senha} obrigatorio>
         <InputSenha autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)} />
       </Campo>
-      {erro && (
-        <p className="mensagem erro" role="alert">
-          {erro}
-        </p>
-      )}
-      {aviso && (
-        <p className="mensagem aviso" role="status">
-          {aviso}
-        </p>
-      )}
+      <Mensagem tipo="erro">{erro}</Mensagem>
+      <Mensagem tipo="aviso">{aviso}</Mensagem>
       <button className="botao destaque" type="submit" disabled={enviando}>
         {enviando ? 'Entrando…' : 'Entrar'}
       </button>
@@ -190,16 +183,8 @@ function LoginUnidade() {
             onChange={(e) => setSenha(e.target.value)}
           />
         </Campo>
-        {erro && (
-          <p className="mensagem erro" role="alert">
-            {erro}
-          </p>
-        )}
-        {aviso && (
-          <p className="mensagem aviso" role="status">
-            {aviso}
-          </p>
-        )}
+        <Mensagem tipo="erro">{erro}</Mensagem>
+        <Mensagem tipo="aviso">{aviso}</Mensagem>
         <button className="botao destaque" type="submit" disabled={enviando}>
           {enviando ? 'Entrando…' : 'Entrar'}
         </button>

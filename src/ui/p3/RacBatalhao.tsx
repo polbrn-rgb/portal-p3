@@ -25,6 +25,7 @@ import { baixarRacDaUnidade, baixarRacGeral, gerarRacGeral } from '../../lib/rac
 import { useAoVivo } from '../../lib/useAoVivo';
 import { PrintsRac, TabelaRac } from '../cia/RacCia';
 import { PreviaRac } from '../PreviaRac';
+import { Mensagem } from '../Mensagem';
 
 /**
  * Batalhão e RAC GERAL (P/3): o Batalhão é a soma das Cias (crimes) e das Cias + FT (produtividade) que
@@ -149,16 +150,8 @@ export function RacBatalhao({ m, racs }: { m: RacMes; racs: RacSalvo[] }) {
         </button>
       </div>
 
-      {erro && (
-        <p className="mensagem erro" role="alert">
-          {erro}
-        </p>
-      )}
-      {aviso && (
-        <p className="mensagem aviso" role="status">
-          {aviso}
-        </p>
-      )}
+      <Mensagem tipo="erro">{erro}</Mensagem>
+      <Mensagem tipo="aviso">{aviso}</Mensagem>
 
       <div className="acoes-linha acoes-quebra">
         <button className="botao secundario" type="button" aria-expanded={previa} onClick={() => setPrevia(!previa)}>

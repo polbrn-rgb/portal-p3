@@ -3,6 +3,7 @@ import { lerImagemPrint } from '../data/racPrints';
 import { nomeRacGeral, ordemDoCompilado, type LinhaRpm, type RacDados, type RacSalvo, type RpmId } from '../domain/rac';
 import { dimensoesJpeg, montarApresentacao, nomeArquivoRac, type ImagemPrint, type RacParaSlides } from '../domain/racPptx';
 import { idPrint, slotsDaUnidade, type SlotPrint } from '../domain/racPrints';
+import { entregarAoAparelho } from './entregar';
 import { base64ParaBytes } from './imagem';
 import { zip } from './xlsx';
 import { deszipar, type ArquivosZip } from './zipLeitura';
@@ -47,16 +48,8 @@ export async function gerarPptx(unidades: RacParaSlides[]): Promise<Uint8Array> 
   return zip([...arquivos].map(([nome, dados]) => ({ nome, dados })));
 }
 
-export function baixarArquivo(nome: string, dados: Uint8Array, tipo = 'application/vnd.openxmlformats-officedocument.presentationml.presentation'): void {
-  const url = URL.createObjectURL(new Blob([dados as BlobPart], { type: tipo }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = nome;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
+const TIPO_PPTX = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+const baixarArquivo = (nome: string, dados: Uint8Array) => entregarAoAparelho(nome, dados, TIPO_PPTX);
 
 /** Baixa o RAC de uma unidade (com o que estiver preenchido; o que falta sai como "—"). */
 export async function baixarRacDaUnidade(db: Firestore, d: RacDados, titulo: string, rpmAnterior?: Record<RpmId, LinhaRpm>): Promise<void> {

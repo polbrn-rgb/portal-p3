@@ -34,6 +34,7 @@ import { irPara } from '../../lib/navegacao';
 import { quemSou } from '../../lib/quemSou';
 import { useAoVivo } from '../../lib/useAoVivo';
 import { Campo } from '../Campo';
+import { Mensagem } from '../Mensagem';
 
 const CHAVE_NOME = 'portalp3.respondidoPor';
 
@@ -251,11 +252,7 @@ export function FormDocumentoCia(p: { documento: DocumentoMensal; unidade: Unida
           <input value={nome} readOnly={Boolean(quemSou())} placeholder="Posto/graduação e nome" autoComplete="name" onChange={(e) => setNome(e.target.value)} />
         </Campo>
       </div>
-      {erro && (
-        <p className="mensagem erro" role="alert">
-          {erro}
-        </p>
-      )}
+      <Mensagem tipo="erro">{erro}</Mensagem>
       <div className="barra-acoes">
         <a className="botao secundario" href="#/documentos">
           Voltar
@@ -377,11 +374,7 @@ export function ConfirmarDocumentoDireto(p: { documento: DocumentoMensal; unidad
           <input value={nome} readOnly={Boolean(quemSou())} placeholder="Posto/graduação e nome" autoComplete="name" onChange={(e) => setNome(e.target.value)} />
         </Campo>
       </div>
-      {erro && (
-        <p className="mensagem erro" role="alert">
-          {erro}
-        </p>
-      )}
+      <Mensagem tipo="erro">{erro}</Mensagem>
       <div className="barra-acoes">
         <a className="botao secundario" href="#/documentos">
           Voltar

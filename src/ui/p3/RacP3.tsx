@@ -10,6 +10,7 @@ import { PreviaRac } from '../PreviaRac';
 import { RacBatalhao } from './RacBatalhao';
 import { baixarRacDaUnidade } from '../../lib/racApresentacao';
 import type { UnidadeId } from '../../domain/unidades';
+import { Mensagem } from '../Mensagem';
 
 /** Operações → RAC: a P/3 abre o mês de referência com o prazo e acompanha o envio das Cias e da FT. */
 export function RacP3() {
@@ -70,16 +71,8 @@ function AbrirRac({ jaAbertos }: { jaAbertos: string[] }) {
           <input type="date" value={prazo} onChange={(e) => setPrazo(e.target.value)} />
         </Campo>
       </div>
-      {erro && (
-        <p className="mensagem erro" role="alert">
-          {erro}
-        </p>
-      )}
-      {aviso && (
-        <p className="mensagem aviso" role="status">
-          {aviso}
-        </p>
-      )}
+      <Mensagem tipo="erro">{erro}</Mensagem>
+      <Mensagem tipo="aviso">{aviso}</Mensagem>
       <div className="acoes-linha">
         <button className="botao destaque" type="button" disabled={ocupado} onClick={abrir}>
           {ocupado ? 'Abrindo…' : 'Abrir RAC'}
@@ -231,16 +224,8 @@ function CartaoRacP3({ m }: { m: RacMes }) {
           </button>
         </div>
       )}
-      {erro && (
-        <p className="mensagem erro" role="alert">
-          {erro}
-        </p>
-      )}
-      {aviso && (
-        <p className="mensagem aviso" role="status">
-          {aviso}
-        </p>
-      )}
+      <Mensagem tipo="erro">{erro}</Mensagem>
+      <Mensagem tipo="aviso">{aviso}</Mensagem>
       <div className="acoes-linha acoes-quebra">
         {m.status === 'aberto' ? (
           <button className="botao secundario" type="button" onClick={() => mudar({ status: 'encerrado' })}>

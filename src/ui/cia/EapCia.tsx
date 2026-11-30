@@ -18,6 +18,7 @@ import { normalizarRE } from '../../domain/efetivo';
 import { db } from '../../lib/firebase';
 import { quemSou } from '../../lib/quemSou';
 import { Campo } from '../Campo';
+import { Mensagem } from '../Mensagem';
 
 const CHAVE_NOME = 'portalp3.respondidoPor';
 
@@ -288,11 +289,7 @@ export function ResponderEap({ r }: { r: RespostaEap }) {
         <Campo rotulo="Enviado por" erro={erros.nome && !nome.trim() ? erros.nome : undefined} obrigatorio>
           <input value={nome} readOnly={Boolean(quemSou())} placeholder="Posto/graduação e nome" onChange={(e) => setNome(e.target.value)} />
         </Campo>
-        {aviso && (
-          <p className="mensagem aviso" role="status">
-            {aviso}
-          </p>
-        )}
+        <Mensagem tipo="aviso">{aviso}</Mensagem>
         <div className="acoes-linha">
           <a className="botao secundario" href="#/">
             Voltar

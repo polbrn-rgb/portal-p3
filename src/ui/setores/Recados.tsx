@@ -4,6 +4,7 @@ import { LIMITE_RECADO, quandoFoi, validarRecado } from '../../domain/recado';
 import { db } from '../../lib/firebase';
 import { useAoVivo } from '../../lib/useAoVivo';
 import { Campo } from '../Campo';
+import { Mensagem } from '../Mensagem';
 
 const NOMES: Record<SetorRecado, { titulo: string; botao: string }> = {
   cfp: { titulo: 'Recados para o CFP', botao: '✉️ Recado para o CFP' },
@@ -80,11 +81,7 @@ export function Recados({ setor, podeEnviar = false }: { setor: SetorRecado; pod
           </div>
         </form>
       )}
-      {aviso && (
-        <p className="mensagem aviso" role="status">
-          {aviso}
-        </p>
-      )}
+      <Mensagem tipo="aviso">{aviso}</Mensagem>
       {recados.erro && <p className="mensagem erro">{recados.erro}</p>}
       {podeEnviar && !recados.carregando && lista.length === 0 && <p className="vazio">Nenhum recado enviado.</p>}
       <ul className="lista lista-recados">

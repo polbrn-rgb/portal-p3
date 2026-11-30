@@ -35,6 +35,7 @@ import { RespostasCias } from './RespostasCias';
 import { AgendaDaDemanda } from './Agenda';
 import { StatusAutomacao } from './StatusAutomacao';
 import { BaixarPdf } from '../BaixarPdf';
+import { ConteudoPendente } from './ListaPendentes';
 import { useMeuResponsavel } from '../../lib/quemSou';
 import { Campo } from '../Campo';
 
@@ -75,31 +76,7 @@ function OrigemPendente({ pendente: p }: { pendente: Pendente }) {
       </span>
       <strong className="pendente-assunto">{p.assunto}</strong>
       {detalhe && <span className="pendente-detalhe">{detalhe}</span>}
-      {p.texto && p.texto !== p.assunto && (
-        <details className="pendente-texto">
-          <summary>Ver texto</summary>
-          <p className="texto-resposta">{p.texto}</p>
-        </details>
-      )}
-      {p.arquivo && <BaixarPdf id={p.arquivo.id} nome={p.arquivo.nome} />}
-      {(Boolean(p.anexos?.length) || Boolean(p.linkGmail)) && (
-        <ul className="pendente-links">
-          {p.anexos?.map((a) => (
-            <li key={a.url}>
-              <a href={a.url} target="_blank" rel="noreferrer">
-                📎 {a.nome}
-              </a>
-            </li>
-          ))}
-          {p.linkGmail && (
-            <li>
-              <a href={p.linkGmail} target="_blank" rel="noreferrer">
-                ✉️ Abrir no Gmail
-              </a>
-            </li>
-          )}
-        </ul>
-      )}
+      <ConteudoPendente pendente={p} />
     </section>
   );
 }

@@ -43,6 +43,7 @@ import { observarFotosCgp, observarMissoesCgp, observarRecadosCgp, type RecadoCg
 import type { FotoCgp, MissaoCgp } from '../../domain/cgp';
 import { EnviarAoCgp, missaoDe, PainelCgp } from './Cgp';
 import { SalaDaCia } from './ProducaoCia';
+import { Mensagem } from '../Mensagem';
 
 // Pendentes, Respondidas e Finalizadas ficam juntas numa aba só: o Painel de Demandas (abre sempre nela).
 const SECOES: { id: AbaUnidade; rotulo: string }[] = [
@@ -571,11 +572,7 @@ function DetalheEncaminhamento({ enc, missoesCgp }: { enc: Encaminhamento; misso
         </Campo>
       </div>
 
-      {erro && (
-        <p className="mensagem erro" role="alert">
-          {erro}
-        </p>
-      )}
+      <Mensagem tipo="erro">{erro}</Mensagem>
 
       <div className="barra-acoes">
         <a className="botao secundario" href="#/">

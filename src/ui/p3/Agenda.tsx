@@ -55,6 +55,7 @@ import { irPara } from '../../lib/navegacao';
 import { quemSou } from '../../lib/quemSou';
 import { useAoVivo } from '../../lib/useAoVivo';
 import { Campo } from '../Campo';
+import { Mensagem } from '../Mensagem';
 
 const HORA_PX = 48;
 const HORAS = Array.from({ length: 24 }, (_, h) => h);
@@ -215,11 +216,7 @@ export function Agenda({ rota, dono = 'p3', prazos = [] }: { rota: string; dono?
         ))}
       </fieldset>
 
-      {erro && (
-        <p className="mensagem erro" role="alert">
-          {erro}
-        </p>
-      )}
+      <Mensagem tipo="erro">{erro}</Mensagem>
 
       {visao === 'mes' ? (
         <VisaoMes
@@ -581,11 +578,7 @@ function DetalheItem({
         {c && <p className="agenda-detalhe-quem">Lançado por {c.criadoPor}{c.atualizadoPor ? ` · alterado por ${c.atualizadoPor}` : ''}</p>}
         {!c && i.camada === 'prazoP3' && <p className="agenda-detalhe-quem">Prazo definido pela P/3: não dá para mudar aqui.</p>}
         {!c && i.camada !== 'cfp' && i.camada !== 'prazoP3' && <p className="agenda-detalhe-quem">Vem do Numerador: para mudar a data, edite a demanda.</p>}
-        {falha && (
-          <p className="mensagem erro" role="alert">
-            {falha}
-          </p>
-        )}
+        <Mensagem tipo="erro">{falha}</Mensagem>
 
         {confirmar && c ? (
           <div className="confirmar-linha" role="alertdialog" aria-label="Confirmar exclusão do evento">
@@ -783,11 +776,7 @@ function FormCompromisso({ inicial, existente, dono, aoFechar }: Formulario & { 
             🔗 Nº {d.demandaNumero} — {d.demandaTitulo}
           </p>
         )}
-        {falha && (
-          <p className="mensagem erro" role="alert">
-            {falha}
-          </p>
-        )}
+        <Mensagem tipo="erro">{falha}</Mensagem>
         <div className="acoes-linha">
           <button className="botao secundario" type="button" disabled={ocupado} onClick={aoFechar}>
             Cancelar

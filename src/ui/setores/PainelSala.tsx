@@ -7,6 +7,7 @@ import { cutucarMotor } from '../../lib/motor';
 import { useAoVivo } from '../../lib/useAoVivo';
 import { quemSou } from '../../lib/quemSou';
 import { Campo } from '../Campo';
+import { Mensagem } from '../Mensagem';
 
 const CHAVE_NOME = 'portalp3.sala.nome';
 
@@ -153,11 +154,7 @@ function LancarResultado({ operacao, dia }: { operacao: OperacaoComPlanilha; dia
         </Campo>
       </div>
 
-      {erro && (
-        <p className="mensagem erro" role="alert">
-          {erro}
-        </p>
-      )}
+      <Mensagem tipo="erro">{erro}</Mensagem>
       {r && !erro && (
         <p className={`mensagem ${r.erro ? 'erro' : 'aviso'}`} role="status">
           {r.gravado

@@ -16,6 +16,7 @@ import { db } from '../../lib/firebase';
 import { cutucarMotor } from '../../lib/motor';
 import type { AoVivo } from '../../lib/useAoVivo';
 import { AndamentoEfetivo, FormPedidoEfetivo } from './EfetivoOperacao';
+import { Mensagem } from '../Mensagem';
 
 export function ChecklistOperacoes({ operacoes }: { operacoes: AoVivo<Operacao[]> }) {
   const [concluida, setConcluida] = useState<string | null>(null);
@@ -268,11 +269,7 @@ function CartaoOperacao({ operacao, aoConcluir }: { operacao: Operacao; aoConclu
         ))}
       </ul>
 
-      {erro && (
-        <p className="mensagem erro" role="alert">
-          {erro}
-        </p>
-      )}
+      <Mensagem tipo="erro">{erro}</Mensagem>
 
       {confirmando ? (
         <div className="devolucao">

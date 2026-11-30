@@ -6,6 +6,7 @@ import { db } from '../../lib/firebase';
 import { cutucarMotor, URL_MOTOR } from '../../lib/motor';
 import type { AoVivo } from '../../lib/useAoVivo';
 import { BaixarPdf } from '../BaixarPdf';
+import { Mensagem } from '../Mensagem';
 
 export function ListaPendentes({ pendentes }: { pendentes: AoVivo<Pendente[]> }) {
   const [texto, setTexto] = useState('');
@@ -108,6 +109,39 @@ export function ListaPendentes({ pendentes }: { pendentes: AoVivo<Pendente[]> })
   );
 }
 
+/** Texto, PDF e links (anexos e Gmail) de uma pendente: igual na lista e no formulário que a destina. */
+export function ConteudoPendente({ pendente: p }: { pendente: Pendente }) {
+  return (
+    <>
+        {p.texto && p.texto !== p.assunto && (
+          <details className="pendente-texto">
+            <summary>Ver texto</summary>
+            <p className="texto-resposta">{p.texto}</p>
+          </details>
+        )}
+        {p.arquivo && <BaixarPdf id={p.arquivo.id} nome={p.arquivo.nome} />}
+        {(Boolean(p.anexos?.length) || Boolean(p.linkGmail)) && (
+          <ul className="pendente-links">
+            {p.anexos?.map((a) => (
+              <li key={a.url}>
+                <a href={a.url} target="_blank" rel="noreferrer">
+                  📎 {a.nome}
+                </a>
+              </li>
+            ))}
+            {p.linkGmail && (
+              <li>
+                <a href={p.linkGmail} target="_blank" rel="noreferrer">
+                  ✉️ Abrir no Gmail
+                </a>
+              </li>
+            )}
+          </ul>
+        )}
+    </>
+  );
+}
+
 function CartaoPendente({ pendente: p, aoDescartar }: { pendente: Pendente; aoDescartar: () => void }) {
   const [confirmando, setConfirmando] = useState(false);
   const [motivo, setMotivo] = useState('');
@@ -136,39 +170,9 @@ function CartaoPendente({ pendente: p, aoDescartar }: { pendente: Pendente; aoDe
       <h3 className="pendente-assunto">{p.assunto}</h3>
       {detalhe && <p className="pendente-detalhe">{detalhe}</p>}
 
-      {p.texto && p.texto !== p.assunto && (
-        <details className="pendente-texto">
-          <summary>Ver texto</summary>
-          <p className="texto-resposta">{p.texto}</p>
-        </details>
-      )}
+      <ConteudoPendente pendente={p} />
 
-      {p.arquivo && <BaixarPdf id={p.arquivo.id} nome={p.arquivo.nome} />}
-
-      {(Boolean(p.anexos?.length) || Boolean(p.linkGmail)) && (
-        <ul className="pendente-links">
-          {p.anexos?.map((a) => (
-            <li key={a.url}>
-              <a href={a.url} target="_blank" rel="noreferrer">
-                📎 {a.nome}
-              </a>
-            </li>
-          ))}
-          {p.linkGmail && (
-            <li>
-              <a href={p.linkGmail} target="_blank" rel="noreferrer">
-                ✉️ Abrir no Gmail
-              </a>
-            </li>
-          )}
-        </ul>
-      )}
-
-      {erro && (
-        <p className="mensagem erro" role="alert">
-          {erro}
-        </p>
-      )}
+      <Mensagem tipo="erro">{erro}</Mensagem>
 
       {confirmando ? (
         <div className="devolucao">

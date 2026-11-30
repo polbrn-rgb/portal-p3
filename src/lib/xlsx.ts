@@ -1,3 +1,5 @@
+import { entregarAoAparelho } from './entregar';
+
 // Gera um arquivo Excel (.xlsx) de verdade, sem biblioteca: o .xlsx é um ZIP de alguns XMLs.
 // O ZIP vai sem compressão ("stored"), que todo Excel/Google Planilhas/LibreOffice abre.
 
@@ -184,14 +186,5 @@ export function gerarXlsx(abas: Aba[]): Uint8Array {
 /** Baixa o arquivo no navegador (funciona no celular também). */
 export function baixarXlsx(nomeArquivo: string, abas: Aba[] | Uint8Array): void {
   const dados = abas instanceof Uint8Array ? abas : gerarXlsx(abas);
-  const url = URL.createObjectURL(
-    new Blob([dados as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
-  );
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = nomeArquivo;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  entregarAoAparelho(nomeArquivo, dados, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 }

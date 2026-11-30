@@ -29,6 +29,7 @@ import { cutucarMotor } from '../../lib/motor';
 import { useAoVivo } from '../../lib/useAoVivo';
 import { hojeISO } from '../../domain/datas';
 import { Campo } from '../Campo';
+import { Mensagem } from '../Mensagem';
 
 /** Operações → Controle de Operações: registro das operações (com o Objetivo) e o Relatório de Indicadores. */
 export function ControleOperacoes() {
@@ -103,11 +104,7 @@ export function ControleOperacoes() {
       </div>
       </div>
 
-      {aviso && (
-        <p className="mensagem aviso" role="status">
-          {aviso}
-        </p>
-      )}
+      <Mensagem tipo="aviso">{aviso}</Mensagem>
 
       {ops.erro && (
         <p className="mensagem erro" role="alert">
@@ -245,11 +242,7 @@ function FormControle(p: { operacao?: OperacaoControle; aoCancelar: () => void; 
           <input value={d.observacao} onChange={mudar('observacao')} />
         </Campo>
       </div>
-      {erro && (
-        <p className="mensagem erro" role="alert">
-          {erro}
-        </p>
-      )}
+      <Mensagem tipo="erro">{erro}</Mensagem>
       <div className="acoes-linha">
         <button className="botao secundario" type="button" disabled={salvando} onClick={p.aoCancelar}>
           Cancelar
@@ -300,11 +293,7 @@ function RelatorioIndicadores(p: { mes: string; aoMudarMes: (m: string) => void;
         {p.totalDoMes} operação(ões) em {rotuloMes(p.mes)}
         {p.semObjetivo.length > 0 && <strong className="texto-alerta"> · {p.semObjetivo.length} sem objetivo</strong>}
       </p>
-      {erro && (
-        <p className="mensagem erro" role="alert">
-          {erro}
-        </p>
-      )}
+      <Mensagem tipo="erro">{erro}</Mensagem>
       <div className="acoes-linha">
         <button className="botao destaque" type="button" disabled={pedindo} onClick={gerar}>
           {pedindo ? 'Pedindo…' : 'Gerar relatório'}

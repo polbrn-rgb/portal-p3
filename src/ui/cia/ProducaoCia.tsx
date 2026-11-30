@@ -40,6 +40,7 @@ import { quemSou } from '../../lib/quemSou';
 import { useAoVivo } from '../../lib/useAoVivo';
 import { baixarXlsx } from '../../lib/xlsx';
 import { Campo } from '../Campo';
+import { Mensagem } from '../Mensagem';
 
 // Aba "Sala de Operações" da Cia/FT: cada pelotão lança, no fim do turno, a produção do dia (e os flagrantes: talão e BOPC),
 // e o resumo do mês mostra os totais por pelotão e os turnos que ficaram sem lançamento.
@@ -392,16 +393,8 @@ function FormProducao(p: { unidade: UnidadeId; sigla: string; autor?: string; da
           ))}
         </ul>
       )}
-      {mensagem && (
-        <p className="mensagem aviso" role="status">
-          {mensagem}
-        </p>
-      )}
-      {erro && (
-        <p className="mensagem erro" role="alert">
-          {erro}
-        </p>
-      )}
+      <Mensagem tipo="aviso">{mensagem}</Mensagem>
+      <Mensagem tipo="erro">{erro}</Mensagem>
       <p className="item-info">Fica registrado quem lançou: {autor}.</p>
 
       <div className="barra-acoes">

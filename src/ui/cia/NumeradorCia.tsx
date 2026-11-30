@@ -35,6 +35,7 @@ import {
   type EscolhaOrdem,
   type PeriodoCgpTela,
 } from './Cgp';
+import { Mensagem } from '../Mensagem';
 
 // Numerador próprio da Cia/FT: cria a demanda com número (8BPMM-001/103/27…) e põe o prazo na agenda da Cia.
 // Não distribui para ninguém.
@@ -320,11 +321,7 @@ export function FormNumeradorCia({ unidade, existente, missoesCgp = [] }: { unid
       )}
 
       {progresso && <p className="item-info" role="status">{progresso}</p>}
-      {erro && (
-        <p className="mensagem erro" role="alert">
-          {erro}
-        </p>
-      )}
+      <Mensagem tipo="erro">{erro}</Mensagem>
 
       <div className="barra-acoes">
         <a className="botao secundario" href="#/numerador">
