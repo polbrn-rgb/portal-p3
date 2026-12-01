@@ -174,7 +174,29 @@ export const rotuloNatureza = (id: string): string => NATUREZAS_FLAGRANTE.find((
  * Flagrante de delito: nº do talão, nº do BOPC (pode ficar para depois), o dia e a natureza da ocorrência.
  * `natureza` = '' nos lançamentos feitos antes de o campo existir.
  */
-export type Talao = { numero: string; bopc: string; data: string; natureza: NaturezaFlagrante | '' };
+export type Talao = {
+  numero: string;
+  bopc: string;
+  data: string;
+  natureza: NaturezaFlagrante | '';
+  /** Opcionais, para a tabela de ocorrências do QAP: DP, nº do BOPM e hora (QTR, "HH:MM"). */
+  dp?: string;
+  bopm?: string;
+  hora?: string;
+};
+
+export const LIMITE_DP = 40;
+/** Só os campos do QAP que foram preenchidos (lançamento sem eles fica igual ao de antes). */
+export function extrasDoTalao(t: Partial<Talao>): Pick<Talao, 'dp' | 'bopm' | 'hora'> {
+  const r: Pick<Talao, 'dp' | 'bopm' | 'hora'> = {};
+  const dp = (t.dp ?? '').trim().replace(/\s+/g, ' ').slice(0, LIMITE_DP);
+  const bopm = normalizarTalao(t.bopm ?? '').slice(0, LIMITE_TALAO);
+  const hora = /^([01]\d|2[0-3]):[0-5]\d$/.test(t.hora ?? '') ? (t.hora as string) : '';
+  if (dp) r.dp = dp;
+  if (bopm) r.bopm = bopm;
+  if (hora) r.hora = hora;
+  return r;
+}
 
 export type Producao = {
   id: string;
@@ -247,6 +269,9 @@ export function validarTalao(t: Talao, ja: readonly Talao[]): string {
   if (!n) return 'Digite o número do talão.';
   if (n.length > LIMITE_TALAO || !NUMERO_VALIDO.test(n)) return 'Talão: use só números (e letras, se tiver).';
   if (bopc && (bopc.length > LIMITE_TALAO || !NUMERO_VALIDO.test(bopc))) return 'BOPC: use só números (e letras, se tiver).';
+  const bopm = normalizarTalao(t.bopm ?? '');
+  if (bopm && (bopm.length > LIMITE_TALAO || !NUMERO_VALIDO.test(bopm))) return 'BOPM: use só números (e letras, se tiver).';
+  if (t.hora && !/^([01]\d|2[0-3]):[0-5]\d$/.test(t.hora)) return 'Hora da ocorrência inválida.';
   if (!ehDataISO(t.data)) return 'Informe o dia da ocorrência.';
   if (!ehNatureza(t.natureza)) return 'Escolha a natureza da ocorrência.';
   if (ja.some((x) => normalizarTalao(x.numero) === n)) return 'Este talão já está na lista.';

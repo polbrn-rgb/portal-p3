@@ -13,7 +13,7 @@
  */
 
 /** Tem que ser igual ao VERSAO_LOGICA do Logica.gs (o diagnóstico confere: cole sempre os dois juntos). */
-var VERSAO_MOTOR = '2026-11-28';
+var VERSAO_MOTOR = '2026-12-01';
 var CONFIG_P3 = {
   PROJETO: 'portal-p3',
   AGENDA_CFP: '3be42784b6e4ea29cd4d52fab39246f1bc670a94b01486464a4e904a85945506@group.calendar.google.com',
@@ -51,7 +51,11 @@ var CONFIG_P3 = {
   // Operações → RAC: pasta onde o RAC GERAL de cada mês é arquivado ao fechar o mês
   PASTA_RAC_ARQUIVO: '1GPMB1HBLUW2K1AALy5en0L3SpkbmjfoG',
   // Operações → Banco de dados: cópias de segurança (vazio = cria "Portal P3 - Banco de dados" no Drive na primeira vez)
-  PASTA_BANCO: ''
+  PASTA_BANCO: '',
+  // Sala de Operações → QAP do dia: modelo "QAP MODELO CPC CORRETA" (cada mês vira uma cópia, nesta pasta;
+  // vazio = cria "Portal P3 - QAP" no Drive na primeira vez)
+  PLANILHA_QAP_MODELO: '1SPS5X6-ORbqjhj_cexFbD4qWQ8JynzQxBdz6Ik8Sv4w',
+  PASTA_QAP: ''
 };
 
 /** Rode UMA vez pelo editor: liga o motor a cada 10 minutos. */
@@ -315,6 +319,7 @@ function rodarMotor_(esperaMs, opcoes) {
     etapa('ICC', processarIcc_);
     etapa('Efetivo manual', levarEfetivoManual_);
     etapa('E-mails do portal', processarEmails_);
+    etapa('QAP do dia', processarQap_);
     etapa('Acessos', processarAcessos_);
     etapa('RAC', processarRac_);
     etapa('Banco de dados (cópia)', processarBackupBanco_);
@@ -1793,4 +1798,121 @@ function processarBackupBanco_() {
       gravarCampos_('backupBanco/' + b.id, { status: 'erro', erro: err.message });
     }
   });
+}
+
+// ---------- Sala de Operações → QAP do dia ----------
+// A Sala do batalhão pede em qapEnvios/{dia} (status "pedido"). O motor abre a planilha do mês (cópia do modelo,
+// guardada na propriedade QAP_{AAAA-MM}), escreve a aba do dia, deixa a aba Total somando os dias e envia pelo Gmail
+// da P/3 aos EMAILS_QAP (fixos aqui e nas regras do banco), com a planilha do mês em .xlsx.
+
+function pastaQap_() {
+  var props = PropertiesService.getScriptProperties();
+  var id = CONFIG_P3.PASTA_QAP || props.getProperty('PASTA_QAP');
+  if (id) return DriveApp.getFolderById(id);
+  var pasta = DriveApp.createFolder('Portal P3 - QAP');
+  props.setProperty('PASTA_QAP', pasta.getId());
+  return pasta;
+}
+
+function processarQap_() {
+  consultar_('qapEnvios', 'status', 'pedido', 3).forEach(function (e) {
+    gravarCampos_('qapEnvios/' + e.id, { status: 'enviando' });
+    try {
+      var d = e.dados;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d.dia)) || d.dia !== e.id) throw new Error('Dia inválido.');
+      var ss = planilhaQapDoMes_(d.dia.slice(0, 7));
+      preencherAbaQap_(ss, d);
+      SpreadsheetApp.flush();
+      var anexo = anexoEmail_({ tipo: 'planilha', id: ss.getId(), nome: ss.getName() });
+      GmailApp.sendEmail(EMAILS_QAP.join(','), String(d.assunto || '').slice(0, 200), String(d.corpo || '').slice(0, 5000), {
+        name: 'Sala de Operações - 8º BPM/M',
+        attachments: [anexo]
+      });
+      gravarCampos_('qapEnvios/' + e.id, { status: 'enviado', enviadoEm: new Date().toISOString(), planilhaUrl: ss.getUrl(), erro: '' });
+    } catch (err) {
+      gravarCampos_('qapEnvios/' + e.id, { status: 'erro', erro: err.message });
+    }
+  });
+}
+
+/** A planilha do mês; na primeira vez, copia o modelo, zera as abas dos dias e liga a aba Total às abas dos dias. */
+function planilhaQapDoMes_(mes) {
+  var props = PropertiesService.getScriptProperties();
+  var chave = 'QAP_' + mes;
+  var id = props.getProperty(chave);
+  if (id) {
+    try {
+      var arq = DriveApp.getFileById(id);
+      if (!arq.isTrashed()) return SpreadsheetApp.openById(id);
+    } catch (e) {
+      // apagada: cria de novo
+    }
+  }
+  var copia = DriveApp.getFileById(CONFIG_P3.PLANILHA_QAP_MODELO).makeCopy(nomePlanilhaQap(mes), pastaQap_());
+  var ss = SpreadsheetApp.openById(copia.getId());
+  var dias = ss.getSheets().map(function (a) { return a.getName(); }).filter(function (n) { return /^\d{2}$/.test(n); });
+  dias.forEach(function (n) { zerarAbaQap_(ss.getSheetByName(n)); });
+  var total = ss.getSheetByName('Total');
+  if (total) {
+    var faixa = total.getRange('B' + QAP_PRIMEIRA_LINHA + ':C' + QAP_ULTIMA_LINHA);
+    var formulas = faixa.getFormulas().map(function (linha, i) {
+      return linha.map(function (f, j) {
+        return f ? formulaTotalQap(dias, j === 0 ? 'B' : 'C', QAP_PRIMEIRA_LINHA + i) : '';
+      });
+    });
+    faixa.setFormulas(formulas);
+  }
+  props.setProperty(chave, ss.getId());
+  return ss;
+}
+
+/** Tira os números do exemplo (B e C, menos as fórmulas), a data e as ocorrências. */
+function zerarAbaQap_(aba) {
+  var faixa = aba.getRange('B' + QAP_PRIMEIRA_LINHA + ':C' + QAP_ULTIMA_LINHA);
+  faixa.setValues(faixa.getFormulas().map(function (l) { return l.map(function (f) { return f || ''; }); }));
+  aba.getRange('C5').clearContent();
+  var elab = linhaElaboradoQap_(aba);
+  if (elab > QAP_LINHA_OCORRENCIAS) aba.getRange('A' + QAP_LINHA_OCORRENCIAS + ':I' + (elab - 1)).clearContent();
+}
+
+function linhaElaboradoQap_(aba) {
+  var col = aba.getRange('A' + QAP_LINHA_OCORRENCIAS + ':A' + (QAP_LINHA_OCORRENCIAS + 200)).getValues();
+  for (var i = 0; i < col.length; i++) if (/^ELABORADO/i.test(String(col[i][0]).trim())) return QAP_LINHA_OCORRENCIAS + i;
+  throw new Error('Não achei a linha "ELABORADO" na aba do dia.');
+}
+
+function preencherAbaQap_(ss, d) {
+  var aba = ss.getSheetByName(abaDoDiaQap(d.dia));
+  if (!aba) throw new Error('A planilha não tem a aba ' + abaDoDiaQap(d.dia) + '.');
+  if (!modeloQapConfere(aba.getRange('A8').getValue(), aba.getRange('A80').getValue())) {
+    throw new Error('A aba ' + aba.getName() + ' não está no desenho do modelo do QAP (linhas 8 e 80).');
+  }
+  var p = d.dia.split('-');
+  aba.getRange('C5').setValue(new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])));
+
+  // Coluna B: só as linhas com número (fórmulas e separadores ficam).
+  var faixa = aba.getRange('B' + QAP_PRIMEIRA_LINHA + ':B' + QAP_ULTIMA_LINHA);
+  var atuais = faixa.getFormulas();
+  var valores = faixa.getValues();
+  var novos = colunaBQap(d.valores);
+  faixa.setValues(novos.map(function (v, i) { return [atuais[i][0] || (v === null ? valores[i][0] : v)]; }));
+
+  // Relatos: o texto do dia ou, sem ocorrência, o modelo do CPA (como vem na planilha modelo).
+  var modelo = SpreadsheetApp.openById(CONFIG_P3.PLANILHA_QAP_MODELO).getSheetByName('01')
+    .getRange('A' + QAP_LINHAS_RELATO[0] + ':A' + QAP_LINHAS_RELATO[QAP_LINHAS_RELATO.length - 1]).getValues();
+  var textos = d.textos || {};
+  aba.getRange('A' + QAP_LINHAS_RELATO[0] + ':A' + QAP_LINHAS_RELATO[QAP_LINHAS_RELATO.length - 1])
+    .setValues(QAP_LINHAS_RELATO.map(function (l, i) { return [textos[String(l)] ? String(textos[String(l)]).slice(0, 8000) : modelo[i][0]]; }));
+
+  // Ocorrências: abre linhas antes do "ELABORADO" quando não cabem.
+  var linhas = linhasOcorrenciasQap(d.ocorrencias);
+  var elab = linhaElaboradoQap_(aba);
+  var cabem = elab - QAP_LINHA_OCORRENCIAS;
+  if (linhas.length > cabem) {
+    aba.insertRowsBefore(elab, linhas.length - cabem);
+    elab += linhas.length - cabem;
+  }
+  if (elab > QAP_LINHA_OCORRENCIAS) aba.getRange('A' + QAP_LINHA_OCORRENCIAS + ':I' + (elab - 1)).clearContent();
+  if (linhas.length) aba.getRange(QAP_LINHA_OCORRENCIAS, 1, linhas.length, 9).setValues(linhas);
+  aba.getRange('A' + elab).setValue('ELABORADO: ' + String(d.elaborado || '').slice(0, 120));
 }

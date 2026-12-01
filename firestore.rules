@@ -790,7 +790,7 @@ service cloud.firestore {
       let h = request.resource.data;
       let caminho = /databases/$(database)/documents/producao/$(h.producaoId);
       return lancaProducao(h.unidadeId)
-        && h.keys().hasOnly(['producaoId', 'unidadeId', 'mes', 'acao', 'itens', 'taloes', 'por', 'em'])
+        && h.keys().hasOnly(['producaoId', 'unidadeId', 'mes', 'acao', 'itens', 'taloes', 'qap', 'por', 'em'])
         && h.producaoId is string && h.producaoId.matches(h.unidadeId + '_' + h.mes + '-[0-9]{2}_pel[A-D]')
         && h.por is string && h.por.size() > 0 && h.por.size() <= 120
         && h.em == request.time
@@ -810,6 +810,105 @@ service cloud.firestore {
         && request.resource.data.lancadoPor == resource.data.lancadoPor
         && request.resource.data.lancadoEm == resource.data.lancadoEm;
       allow delete: if lancaProducao(resource.data.unidadeId);
+    }
+
+    // QAP (Quadro de Atividades do Policiamento): os itens que a produção não tinha, num documento à parte com o mesmo
+    // id do lançamento (o lançamento já está perto do limite de 1000 expressões). Gravado junto com a produção: só
+    // existe enquanto o lançamento existir. A Sala do batalhão lê para compilar o QAP do dia.
+    function textoQap(t) {
+      return t.size() <= 1500;
+    }
+    function qapValido(id) {
+      let d = request.resource.data;
+      let v = d.valores;
+      let r = d.relatos;
+      return d.keys().hasOnly(['unidadeId', 'data', 'mes', 'valores', 'relatos', 'por', 'em'])
+        && id == d.unidadeId + '_' + d.data + '_' + id.split('_')[2]
+        && d.data.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && d.data.matches(d.mes + '-[0-9]{2}')
+        && existsAfter(/databases/$(database)/documents/producao/$(id))
+        && d.por is string && d.por.size() > 0 && d.por.size() <= 120
+        && d.em == request.time
+        && r is map && r.keys().hasOnly(['parto', 'revolver', 'pistola', 'taser', 'trafico'])
+        && textoQap(r.get('parto', ''))
+        && textoQap(r.get('revolver', ''))
+        && textoQap(r.get('pistola', ''))
+        && textoQap(r.get('taser', ''))
+        && textoQap(r.get('trafico', ''))
+        && v is map && v.keys().hasOnly(['telefonemas', 'efetivo', 'conducaoDp', 'auxilioPublico', 'partos', 'auxilioGestante', 'conducaoHospital', 'atropelamentos', 'vitimasAcidente', 'acidComVitima', 'acidSemVitima', 'veiculosAutuados', 'condutoresFiscalizados', 'condutoresAutuados', 'cnhRecolhidas', 'bafometro', 'recusaBafometro', 'ai165', 'aiAmbiental', 'incendio', 'salvamento', 'resgate', 'lesao', 'embriaguez', 'desinteligencia', 'menoresSindicados', 'homicidios', 'traficoExCrack', 'traficoCrack', 'porteExCrack', 'porteCrack', 'estupros', 'furtoVeiculo', 'furto', 'rouboVeiculo', 'roubo', 'dispRevolver', 'dispPistola', 'dispCarabina', 'dispEspingarda', 'dispFuzil', 'dispMetralhadora', 'dispElastomero', 'dispTaser'])
+        && qtdProducao(v.get('telefonemas', 0))
+        && qtdProducao(v.get('efetivo', 0))
+        && qtdProducao(v.get('conducaoDp', 0))
+        && qtdProducao(v.get('auxilioPublico', 0))
+        && qtdProducao(v.get('partos', 0))
+        && qtdProducao(v.get('auxilioGestante', 0))
+        && qtdProducao(v.get('conducaoHospital', 0))
+        && qtdProducao(v.get('atropelamentos', 0))
+        && qtdProducao(v.get('vitimasAcidente', 0))
+        && qtdProducao(v.get('acidComVitima', 0))
+        && qtdProducao(v.get('acidSemVitima', 0))
+        && qtdProducao(v.get('veiculosAutuados', 0))
+        && qtdProducao(v.get('condutoresFiscalizados', 0))
+        && qtdProducao(v.get('condutoresAutuados', 0))
+        && qtdProducao(v.get('cnhRecolhidas', 0))
+        && qtdProducao(v.get('bafometro', 0))
+        && qtdProducao(v.get('recusaBafometro', 0))
+        && qtdProducao(v.get('ai165', 0))
+        && qtdProducao(v.get('aiAmbiental', 0))
+        && qtdProducao(v.get('incendio', 0))
+        && qtdProducao(v.get('salvamento', 0))
+        && qtdProducao(v.get('resgate', 0))
+        && qtdProducao(v.get('lesao', 0))
+        && qtdProducao(v.get('embriaguez', 0))
+        && qtdProducao(v.get('desinteligencia', 0))
+        && qtdProducao(v.get('menoresSindicados', 0))
+        && qtdProducao(v.get('homicidios', 0))
+        && qtdProducao(v.get('traficoExCrack', 0))
+        && qtdProducao(v.get('traficoCrack', 0))
+        && qtdProducao(v.get('porteExCrack', 0))
+        && qtdProducao(v.get('porteCrack', 0))
+        && qtdProducao(v.get('estupros', 0))
+        && qtdProducao(v.get('furtoVeiculo', 0))
+        && qtdProducao(v.get('furto', 0))
+        && qtdProducao(v.get('rouboVeiculo', 0))
+        && qtdProducao(v.get('roubo', 0))
+        && qtdProducao(v.get('dispRevolver', 0))
+        && qtdProducao(v.get('dispPistola', 0))
+        && qtdProducao(v.get('dispCarabina', 0))
+        && qtdProducao(v.get('dispEspingarda', 0))
+        && qtdProducao(v.get('dispFuzil', 0))
+        && qtdProducao(v.get('dispMetralhadora', 0))
+        && qtdProducao(v.get('dispElastomero', 0))
+        && qtdProducao(v.get('dispTaser', 0));
+    }
+    match /producaoQap/{id} {
+      allow get: if ehP3() || lancaProducao(id.split('_')[0]);
+      allow list: if ehP3() || ehSalaDoBatalhao() || lancaProducao(resource.data.unidadeId);
+      allow create, update: if lancaProducao(request.resource.data.unidadeId) && qapValido(id);
+      allow delete: if lancaProducao(id.split('_')[0]) && !existsAfter(/databases/$(database)/documents/producao/$(id));
+    }
+
+    // Pedido de envio do QAP do dia (id = dia): a Sala do batalhão (ou a P/3) pede; o motor preenche a planilha do mês e
+    // envia. Os destinatários são fixos (ninguém usa o Gmail da P/3 para mandar a outro endereço). Não pede de novo
+    // enquanto o motor está enviando.
+    function envioQapValido(id) {
+      let e = request.resource.data;
+      return e.keys().hasOnly(['dia', 'para', 'assunto', 'corpo', 'valores', 'textos', 'ocorrencias', 'elaborado', 'pedidoPor', 'pedidoEm', 'status'])
+        && e.dia == id && id.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && e.para == ['8bpmmp3@policiamilitar.sp.gov.br', 'cpam11secop@policiamilitar.sp.gov.br']
+        && e.assunto is string && e.assunto.size() > 0 && e.assunto.size() <= 200
+        && e.corpo is string && e.corpo.size() > 0 && e.corpo.size() <= 5000
+        && e.valores is map && e.valores.size() <= 80
+        && e.textos is map && e.textos.size() <= 5
+        && e.ocorrencias is list && e.ocorrencias.size() <= 100
+        && e.elaborado is string && e.elaborado.size() <= 120
+        && e.pedidoPor is string && e.pedidoPor.size() > 0 && e.pedidoPor.size() <= 120
+        && e.pedidoEm == request.time
+        && e.status == 'pedido';
+    }
+    match /qapEnvios/{dia} {
+      allow read: if ehP3() || ehSalaDoBatalhao();
+      allow create: if (ehP3() || ehSalaDoBatalhao()) && envioQapValido(dia);
+      allow update: if (ehP3() || ehSalaDoBatalhao()) && resource.data.status != 'enviando' && envioQapValido(dia);
     }
 
     // Contador de cada Cia/tipo/ano: só avança de 1 em 1 (começar de outro número é pelo Administrador).

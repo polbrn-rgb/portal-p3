@@ -44,7 +44,7 @@ function montar(agora = { valor: Date.parse('2026-11-21T12:00:00Z') }) {
   runInNewContext(readFileSync('apps-script/Logica.gs', 'utf8') + '\n' + readFileSync('apps-script/Motor.gs', 'utf8'), ctx);
   const etapas = [
     'importarEmails_', 'processarPlanilhas_', 'gravarResultados_', 'sincronizarAgendaCfp_', 'sincronizarControleOperacoes_',
-    'processarEap_', 'processarRelatorios_', 'processarDocsMensais_', 'processarIcc_', 'levarEfetivoManual_', 'processarEmails_',
+    'processarEap_', 'processarRelatorios_', 'processarDocsMensais_', 'processarIcc_', 'levarEfetivoManual_', 'processarEmails_', 'processarQap_',
     'processarAcessos_', 'processarRac_', 'processarBackupBanco_', 'pedirTrocaDeSenha_', 'limparEncaminhamentosOrfaos_', 'apagarFotosVencidas_',
     'apagarOrdensVencidas_',
   ];
@@ -77,6 +77,7 @@ describe('rodada do motor', () => {
     m.ctx.processarPendentes();
     expect(m.chamadas).toContain('importarEmails_');
     expect(m.chamadas).toContain('processarBackupBanco_');
+    expect(m.chamadas).toContain('processarQap_');
     expect(m.chamadas).toContain('limparEncaminhamentosOrfaos_');
     expect(m.chamadas).toContain('apagarOrdensVencidas_');
     expect(m.chamadas.filter((c) => c.startsWith('erro:'))).toEqual([]);

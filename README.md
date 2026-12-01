@@ -273,13 +273,42 @@ histórico das demandas.
 
 ## Sala de Operações do batalhão → Resultados das Cias
 
-A página da Sala de Operações (conta da Sala; quem entra pelo CFP não vê esta sub-aba) tem duas sub-abas:
-**Resultados das operações** (o lançamento que já existia) e **Resultados das Cias**: o que as Salas de Operações das Cias e
+A página da Sala de Operações (conta da Sala; quem entra pelo CFP não vê esta sub-aba) tem três sub-abas:
+**Resultados das operações** (o lançamento que já existia), **QAP do dia** (ver abaixo) e **Resultados das Cias**: o que as Salas de Operações das Cias e
 da FT lançaram, por dia de serviço. Escolha o período (até 31 dias) e a unidade (ou todas): totais por unidade e do 8º BPM/M,
 só com os itens que tiveram valor, os flagrantes (talão, BOPC e natureza) e cada lançamento com quem lançou. A Sala só lê
 (as regras não deixam gravar nem apagar). Para poupar a cota do Firebase, a tela **não fica ouvindo o banco**: lê só quando a
 sub-aba é aberta (hoje, todas as unidades) e quando se clica em **Consultar** (~1 leitura por pelotão que lançou no período).
 Depois de atualizar, publique as regras: `npm run deploy:regras`.
+## QAP do dia (Quadro de Atividades do Policiamento)
+
+O QAP diário do CPA/M-11 (planilha "QAP MODELO CPC CORRETA": uma aba por dia, `01` a `31`, e a aba `Total`) sai do banco.
+
+- **Cia/FT (Sala de Operações)**: no mesmo lançamento do pelotão, o bloco **Quadro de Atividades (QAP)** traz o que a
+  produção não tinha (44 itens: telefonemas, efetivo empregado, condução a DP/hospital, partos, acidentes, condutores
+  fiscalizados/autuados, bafômetro, CNH, incêndio/salvamento/resgate, lesão, embriaguez, desinteligência, crimes por
+  natureza e disparos por arma). Quando há parto, disparo de revólver/pistola/taser ou tráfico, aparece o **relato** (o
+  texto que o QAP pede por extenso). No flagrante, DP, nº do BOPM e hora (QTR) são opcionais e vão para a tabela
+  "Ocorrências/Indiciado/Sindicado".
+- **Sala de Operações do batalhão → QAP do dia**: escolhe o dia de serviço (até ontem) e vê **quem lançou** (Cia: turno do
+  dia e da noite; FT: um lançamento). O quadro vem compilado (a origem de cada linha aparece ao passar o mouse no nome) e
+  pode ser ajustado. A Sala escreve o assunto e a **mensagem** e clica em **Compilar planilha e enviar por e-mail**. Com
+  lançamento faltando, pede "Enviar mesmo assim". O status (⏳ enviando, ✅ enviado com link da planilha, ❌ erro) aparece
+  na tela; dá para reenviar o mesmo dia.
+- **Motor**: copia o modelo uma vez por mês para a pasta "Portal P3 - QAP" (ou `PASTA_QAP`), zera as abas dos dias, liga a
+  aba `Total` às abas dos dias (a fórmula `'01:31'` do modelo não funciona no Google), escreve a aba do dia (coluna 8M,
+  data, relatos, ocorrências e "ELABORADO") e envia a planilha do mês em .xlsx pelo Gmail da P/3 para
+  `8bpmmp3@policiamilitar.sp.gov.br` e `cpam11secop@policiamilitar.sp.gov.br` (fixos no motor e nas regras do banco).
+  A conta da P/3 precisa abrir o modelo (`PLANILHA_QAP_MODELO` no Motor.gs).
+- **Linhas que saem da produção** (sem lançar de novo): ocorrências atendidas, busca pessoal (pessoas abordadas), veículos
+  recolhidos (todos os removidos), flagrantes do art. 306 (flagrantes de embriaguez ao volante), AIT urbano (AIT + AI),
+  atos infracionais, flagrantes (nº de talões), presos em flagrante, procurados, armas, veículos recuperados e drogas.
+  AIT rodoviário vai 0 (área urbana). Total de disparos de arma de fogo = revólver a metralhadora (sem elastômero e taser).
+- Banco: `producaoQap` (mesmo id do lançamento; fica num documento à parte porque o lançamento está perto do limite de
+  1000 expressões das regras; gravado e apagado junto com ele) e `qapEnvios/{dia}`. Mapeamento das linhas em
+  `src/domain/qap.ts`. Depois de atualizar: `npm run deploy:regras`, publicar o site e colar de novo o **Motor.gs e o
+  Logica.gs** no Apps Script (Nova versão).
+
 ## Backup
 
 Na lista de demandas, **Baixar planilha** gera um `.csv` com todas as demandas (colunas do numerador
@@ -323,4 +352,4 @@ Tudo o que o portal guarda, **separado por Cia e por mês**, com um código fixo
 | RAC | colunas do mês anterior e do ano anterior | produção desses meses (completa), se ainda vazias |
 
 Ao publicar mudanças na produção ou nos documentos: **primeiro as regras** (`npm run deploy:regras`), depois o site.
-As regras do lançamento da produção estão perto do limite de 1000 expressões do Firestore: cabem menos de 20 itens novos.
+As regras do lançamento da produção estão perto do limite de 1000 expressões do Firestore: cabem menos de 20 itens novos (item novo grande vai num documento à parte, como o `producaoQap`).

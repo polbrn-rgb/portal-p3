@@ -14,7 +14,8 @@ import {
   type Firestore,
   type Timestamp,
 } from 'firebase/firestore';
-import { ehNatureza, ehTurno, idProducao, turnoDo, lerItens, normalizarTalao, type Itens, type PelotaoId, type Producao, type Talao, type TurnoLancamento } from '../domain/producao';
+import { ehNatureza, ehTurno, extrasDoTalao, idProducao, turnoDo, lerItens, normalizarTalao, type Itens, type PelotaoId, type Producao, type Talao, type TurnoLancamento } from '../domain/producao';
+import type { RelatosQap, ValoresQap } from '../domain/qap';
 import type { UnidadeId } from '../domain/unidades';
 
 // Produção diária dos pelotões (ver domain/producao.ts). Coleção "producao", id "{cia}_{dia}_{pelotão}":
@@ -23,6 +24,8 @@ import type { UnidadeId } from '../domain/unidades';
 export const COLECAO_PRODUCAO = 'producao';
 /** Histórico: cada gravação e cada exclusão vira um registro que ninguém altera nem apaga (o banco não perde nada). */
 export const COLECAO_HISTORICO_PRODUCAO = 'producaoHistorico';
+/** Itens do QAP e relatos do lançamento (mesmo id da produção; ver domain/qap.ts). */
+export const COLECAO_PRODUCAO_QAP = 'producaoQap';
 
 const quando = (t: unknown): Date | null => (t as Timestamp | null | undefined)?.toDate?.() ?? null;
 
@@ -38,7 +41,13 @@ export function paraProducao(id: string, x: DocumentData): Producao {
     taloes: Array.isArray(x.taloes)
       ? x.taloes
           .filter((t: Partial<Talao>) => t && typeof t.numero === 'string')
-          .map((t: Partial<Talao>) => ({ numero: t.numero ?? '', bopc: t.bopc ?? '', data: t.data ?? '', natureza: ehNatureza(t.natureza) ? t.natureza : '' }))
+          .map((t: Partial<Talao>) => ({
+            numero: t.numero ?? '',
+            bopc: t.bopc ?? '',
+            data: t.data ?? '',
+            natureza: ehNatureza(t.natureza) ? t.natureza : '',
+            ...extrasDoTalao(t),
+          }))
       : [],
     lancadoPor: x.lancadoPor ?? '',
     lancadoEm: quando(x.lancadoEm),
@@ -53,11 +62,21 @@ export function paraProducao(id: string, x: DocumentData): Producao {
  */
 export async function salvarProducao(
   db: Firestore,
-  p: { unidade: UnidadeId; data: string; pelotao: PelotaoId; turno?: TurnoLancamento; itens: Itens; taloes: readonly Talao[]; por: string },
+  p: {
+    unidade: UnidadeId;
+    data: string;
+    pelotao: PelotaoId;
+    turno?: TurnoLancamento;
+    itens: Itens;
+    taloes: readonly Talao[];
+    por: string;
+    /** Itens do QAP: gravados na mesma transação, em producaoQap (sem eles, o documento do QAP fica como está). */
+    qap?: { valores: ValoresQap; relatos: RelatosQap };
+  },
 ): Promise<string> {
   const ref = doc(db, COLECAO_PRODUCAO, idProducao(p.unidade, p.data, p.pelotao));
   const itens = { ...p.itens };
-  const taloes = p.taloes.map((t) => ({ numero: normalizarTalao(t.numero), bopc: normalizarTalao(t.bopc ?? ''), data: t.data, natureza: t.natureza }));
+  const taloes = p.taloes.map((t) => ({ numero: normalizarTalao(t.numero), bopc: normalizarTalao(t.bopc ?? ''), data: t.data, natureza: t.natureza, ...extrasDoTalao(t) }));
   await runTransaction(db, async (tx) => {
     const atual = await tx.get(ref);
     const antes = atual.exists() ? atual.data() : null;
@@ -68,9 +87,21 @@ export async function salvarProducao(
       acao: antes ? 'corrigido' : 'lancado',
       itens,
       taloes,
+      ...(p.qap ? { qap: { ...p.qap.valores } } : {}),
       por: p.por,
       em: serverTimestamp(),
     });
+    if (p.qap) {
+      tx.set(doc(db, COLECAO_PRODUCAO_QAP, ref.id), {
+        unidadeId: p.unidade,
+        data: p.data,
+        mes: p.data.slice(0, 7),
+        valores: { ...p.qap.valores },
+        relatos: { ...p.qap.relatos },
+        por: p.por,
+        em: serverTimestamp(),
+      });
+    }
     tx.set(ref, {
       unidadeId: p.unidade,
       data: p.data,
@@ -93,6 +124,7 @@ export async function salvarProducao(
 export async function excluirProducao(db: Firestore, l: Pick<Producao, 'id' | 'unidadeId' | 'mes' | 'itens' | 'taloes'>, por: string): Promise<void> {
   const lote = writeBatch(db);
   lote.delete(doc(db, COLECAO_PRODUCAO, l.id));
+  lote.delete(doc(db, COLECAO_PRODUCAO_QAP, l.id));
   lote.set(doc(collection(db, COLECAO_HISTORICO_PRODUCAO)), {
     producaoId: l.id,
     unidadeId: l.unidadeId,

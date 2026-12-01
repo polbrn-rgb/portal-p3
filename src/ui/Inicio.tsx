@@ -13,6 +13,7 @@ const PainelCfp = sobDemanda(() => import('./setores/PainelCfp'), 'PainelCfp');
 const PainelSala = sobDemanda(() => import('./setores/PainelSala'), 'PainelSala');
 // Baixada (e lida no banco) só quando a Sala clica na sub-aba.
 const ResultadosCias = sobDemanda(() => import('./setores/ResultadosCias'), 'ResultadosCias');
+const QapDoDia = sobDemanda(() => import('./setores/QapDoDia'), 'QapDoDia');
 const Agenda = sobDemanda(() => import('./p3/Agenda'), 'Agenda');
 const PaginaCgp = sobDemanda(() => import('./cia/Cgp'), 'PaginaCgp');
 const PaginaSalaCia = sobDemanda(() => import('./cia/ProducaoCia'), 'PaginaSalaCia');
@@ -74,12 +75,12 @@ function PaginasCfp() {
 }
 
 /**
- * Página da Sala de Operações do batalhão: recados no alto e, para a conta da Sala, duas sub-abas.
- * "Resultados das Cias" só lê o banco quando é escolhida (e quando a Sala clica em Consultar).
+ * Página da Sala de Operações do batalhão: recados no alto e, para a conta da Sala, três sub-abas.
+ * "Resultados das Cias" e "QAP do dia" só leem o banco quando são escolhidas (e quando a Sala pede de novo).
  * Quem entra pelo CFP vê a página da Sala sem essa sub-aba (as regras não deixam o CFP ler a produção das Cias).
  */
 function PaginaSala({ comResultadosCias = false }: { comResultadosCias?: boolean }) {
-  const [aba, setAba] = useState<'operacoes' | 'cias'>('operacoes');
+  const [aba, setAba] = useState<'operacoes' | 'cias' | 'qap'>('operacoes');
   if (!comResultadosCias) {
     return (
       <>
@@ -98,8 +99,11 @@ function PaginaSala({ comResultadosCias = false }: { comResultadosCias?: boolean
         <button type="button" aria-current={aba === 'cias' ? 'page' : undefined} onClick={() => setAba('cias')}>
           Resultados das Cias
         </button>
+        <button type="button" aria-current={aba === 'qap' ? 'page' : undefined} onClick={() => setAba('qap')}>
+          QAP do dia
+        </button>
       </nav>
-      {aba === 'operacoes' ? <PainelSala /> : <ResultadosCias />}
+      {aba === 'operacoes' ? <PainelSala /> : aba === 'cias' ? <ResultadosCias /> : <QapDoDia />}
     </>
   );
 }

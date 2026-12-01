@@ -3892,3 +3892,20 @@ li.agenda-linha {
   justify-content: space-between;
   gap: 6px;
 }
+
+/* QAP do dia (Sala do batalhão): o número de cada linha é editável; cabe no celular sem rolar para o lado. */
+.tabela-qap {
+  width: 100%;
+}
+.tabela-qap th[scope='row'] {
+  max-width: none;
+}
+.entrada-qap {
+  width: 6.5rem;
+  min-height: 40px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.entrada-qap[aria-invalid='true'] {
+  border-color: var(--cor-erro, #b42318);
+}

@@ -4,7 +4,7 @@
  */
 
 /** Tem que ser igual ao VERSAO_MOTOR do Motor.gs (o diagnóstico confere: cole sempre os dois juntos). */
-var VERSAO_LOGICA = '2026-11-28';
+var VERSAO_LOGICA = '2026-12-01';
 
 var SIGLAS_P3 = {
   TODAS: 'TODAS', '1cia': '1ª CIA', '2cia': '2ª CIA', '3cia': '3ª CIA', '4cia': '4ª CIA', '5cia': '5ª CIA',
@@ -868,4 +868,53 @@ function limiteFotosVencidas(agoraMs) {
   var limite = agoraMs - FOTOS_DIAS_NO_SISTEMA * 24 * 60 * 60 * 1000;
   if (limite < Date.parse(FOTOS_PRAZO_DESDE)) return '';
   return new Date(limite).toISOString();
+}
+
+// ---------- QAP (Quadro de Atividades do Policiamento) ----------
+// A Sala do batalhão pede (qapEnvios/{dia}); o motor preenche a aba do dia ("01" a "31") da planilha do mês (cópia
+// do modelo) e manda aos e-mails abaixo. Linhas da coluna B ("8M"): 8 a 72 (17, 42 e 63 são separadores).
+// Iguais ao src/domain/qap.ts (o teste confere).
+var EMAILS_QAP = ['8bpmmp3@policiamilitar.sp.gov.br', 'cpam11secop@policiamilitar.sp.gov.br'];
+var QAP_PRIMEIRA_LINHA = 8;
+var QAP_ULTIMA_LINHA = 72;
+var QAP_SEPARADORES = [17, 42, 63];
+var QAP_LINHAS_RELATO = [74, 75, 76, 77, 78];
+var QAP_LINHA_OCORRENCIAS = 81;
+var QAP_BATALHAO = '8º BPM/M';
+
+function abaDoDiaQap(dia) {
+  return String(dia).slice(8, 10);
+}
+
+function nomePlanilhaQap(mes) {
+  return 'QAP 8º BPM-M ' + mes;
+}
+
+/** Coluna B, linhas 8 a 72: número da linha ou null (separador ou linha sem valor: fica como está). */
+function colunaBQap(valores) {
+  var r = [];
+  for (var l = QAP_PRIMEIRA_LINHA; l <= QAP_ULTIMA_LINHA; l++) {
+    var v = valores ? Number(valores[String(l)]) : NaN;
+    r.push(QAP_SEPARADORES.indexOf(l) >= 0 || !isFinite(v) || v < 0 ? null : Math.round(v * 1000) / 1000);
+  }
+  return r;
+}
+
+/** Linhas da tabela "Ocorrências/Indiciado/Sindicado" (colunas A a I; B fica vazia, como no cabeçalho). */
+function linhasOcorrenciasQap(ocorrencias) {
+  return (ocorrencias || []).slice(0, 100).map(function (o) {
+    var c = (o && o.linha) || [];
+    var t = function (i) { return String(c[i] == null ? '' : c[i]).slice(0, 200); };
+    return [t(0), '', t(1), t(2), t(3), t(4), t(5), t(6), t(7) || QAP_BATALHAO];
+  });
+}
+
+/** Total do mês na aba "Total": soma das abas dos dias (a fórmula do modelo, '01:31', não funciona no Google). */
+function formulaTotalQap(abas, coluna, linha) {
+  return '=SUM(' + abas.map(function (a) { return "'" + a + "'!" + coluna + linha; }).join(',') + ')';
+}
+
+/** A planilha é a do modelo do QAP? (confere duas linhas antes de escrever). */
+function modeloQapConfere(a8, a80) {
+  return /^quantidade de ocorr/i.test(String(a8).trim()) && /^ocorr[eê]ncias\/indiciado/i.test(String(a80).trim());
 }
