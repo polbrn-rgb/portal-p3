@@ -147,7 +147,7 @@ test('P/3 manda recado para a Sala de Operações, que vê como do Cmt do P3 (e 
   await expect(page.getByText(recado)).toHaveCount(0);
 });
 
-test('tela da Cia: respondida com prazo vencido há um dia sai; atrasada sem resposta fica', async ({ page }, info) => {
+test('tela da Cia: demanda com prazo vencido sai (a P/3 não espera resposta); a do prazo de hoje fica em Pendentes', async ({ page }, info) => {
   const marca = `${info.project.name} ${info.retry} ${Date.now()}`;
   const dia = (desloca: number) => {
     const d = new Date();
@@ -156,9 +156,11 @@ test('tela da Cia: respondida com prazo vencido há um dia sai; atrasada sem res
   };
   const base = { categoria: 'Diversos', tipoSaida: 'OFÍCIO', origem: 'SEI', numeroOrigem: '', observacao: '', unidadeId: '6cia', resposta: '', respondidoPor: '', motivoDevolucao: '' };
   const casos = [
-    { id: 'sai', saida: `Respondida vencida ${marca}`, status: 'aceito', prazoCia: dia(-1) },
-    { id: 'fica1', saida: `Atrasada sem resposta ${marca}`, status: 'novo', prazoCia: dia(-5) },
-    { id: 'fica2', saida: `Respondida no prazo ${marca}`, status: 'respondido', prazoCia: dia(0) },
+    { id: 'sai1', saida: `Finalizada vencida ${marca}`, status: 'aceito', prazoCia: dia(-1) },
+    { id: 'sai2', saida: `Sem resposta vencida ${marca}`, status: 'novo', prazoCia: dia(-5) },
+    { id: 'fica1', saida: `Vence hoje ${marca}`, status: 'visualizado', prazoCia: dia(0) },
+    // Encaminhamento antigo já respondido: agora também fica em Pendentes até o prazo.
+    { id: 'fica2', saida: `Antiga respondida ${marca}`, status: 'respondido', prazoCia: dia(2) },
   ];
   for (const [i, c] of casos.entries()) {
     const numero = 900000 + Math.floor(Math.random() * 90000) + i;
@@ -172,8 +174,12 @@ test('tela da Cia: respondida com prazo vencido há um dia sai; atrasada sem res
       .set({ ...base, numero, demandaId: String(numero), saida: c.saida, status: c.status, prazoCia: c.prazoCia, atualizadoEm: FieldValue.serverTimestamp() });
   }
   await entrar(page, '6cia', SENHA_TESTE);
-  await expect(page.getByText(`Atrasada sem resposta ${marca}`)).toBeVisible({ timeout: 15000 }); // 1ª carga depois do login
-  await expect(page.locator('#secao-respondidas').getByText(`Respondida no prazo ${marca}`)).toBeVisible({ timeout: 15000 });
+  const pendentes = page.locator('#secao-pendentes');
+  const hoje = pendentes.getByRole('link', { name: new RegExp(`Vence hoje ${marca}`) });
+  await expect(hoje).toBeVisible({ timeout: 15000 }); // 1ª carga depois do login
+  await expect(hoje.locator('.selo')).toHaveText('Vence hoje');
+  await expect(pendentes.getByText(`Antiga respondida ${marca}`)).toBeVisible({ timeout: 15000 });
   await expect(page.getByRole('heading', { name: '6ª CIA' })).toBeVisible({ timeout: 15000 });
-  await expect(page.getByText(`Respondida vencida ${marca}`)).toHaveCount(0);
+  await expect(page.getByText(`Finalizada vencida ${marca}`)).toHaveCount(0);
+  await expect(page.getByText(`Sem resposta vencida ${marca}`)).toHaveCount(0);
 });
