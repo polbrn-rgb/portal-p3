@@ -1,6 +1,19 @@
-import { useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { excluirProducao, observarPrimeiroLancamento, observarProducaoDaCia, salvarProducao } from '../../data/producao';
+import { buscarQapDoLancamento } from '../../data/qap';
 import { formatarData, hojeISO, somarDias } from '../../domain/datas';
+import {
+  avisosQap,
+  GRUPOS_QAP,
+  ITENS_QAP,
+  LIMITE_RELATO,
+  RELATOS_QAP,
+  relatosPedidos,
+  relatosVazios,
+  type ItemQap,
+  type RelatosQap,
+  type ValoresQap,
+} from '../../domain/qap';
 import {
   abasDaProducao,
   avisosProducao,
@@ -12,6 +25,7 @@ import {
   NATUREZAS_FLAGRANTE,
   nomePlanilha,
   normalizarTalao,
+  extrasDoTalao,
   pelotoesDa,
   pendencias,
   rotuloNatureza,
@@ -184,13 +198,23 @@ function LancarProducao(p: { unidade: UnidadeId; sigla: string; autor?: string; 
   );
 }
 
+const textosQapDe = (v?: ValoresQap): Record<ItemQap, string> =>
+  Object.fromEntries(ITENS_QAP.map((i) => [i.id, v ? textoQuantidade(v[i.id]) : ''])) as Record<ItemQap, string>;
+const numerosQap = (t: Record<ItemQap, string>): ValoresQap => Object.fromEntries(ITENS_QAP.map((i) => [i.id, lerQuantidade(t[i.id]) ?? 0])) as ValoresQap;
+
 const textosDe = (itens?: Itens): Record<ItemId, string> =>
   Object.fromEntries(ITENS_PRODUCAO.map((i) => [i.id, itens ? textoQuantidade(itens[i.id], 'decimal' in i && i.decimal) : ''])) as Record<ItemId, string>;
 
 function FormProducao(p: { unidade: UnidadeId; sigla: string; autor?: string; data: string; pelotao: PelotaoId; turno: TurnoLancamento; existente?: Producao }) {
   const [textos, setTextos] = useState<Record<ItemId, string>>(() => textosDe(p.existente?.itens));
   const [taloes, setTaloes] = useState<Talao[]>(() => p.existente?.taloes ?? []);
-  const [novoTalao, setNovoTalao] = useState<Talao>({ numero: '', bopc: '', data: p.data, natureza: '' });
+  const [novoTalao, setNovoTalao] = useState<Talao>({ numero: '', bopc: '', data: p.data, natureza: '', dp: '', bopm: '', hora: '' });
+  const [textosQap, setTextosQap] = useState<Record<ItemQap, string>>(() => textosQapDe());
+  const [relatos, setRelatos] = useState<RelatosQap>(relatosVazios);
+  const [errosQap, setErrosQap] = useState<Partial<Record<ItemQap, string>>>({});
+  // Lançamento já feito: o QAP dele vem do banco (uma leitura). Até chegar, não deixa salvar (não apaga o que havia).
+  const [qapPronto, setQapPronto] = useState(!p.existente);
+  const [erroQap, setErroQap] = useState('');
   const [erroTalao, setErroTalao] = useState('');
   const [erros, setErros] = useState<ErrosProducao>({});
   const [ocupado, setOcupado] = useState(false);
@@ -203,7 +227,28 @@ function FormProducao(p: { unidade: UnidadeId; sigla: string; autor?: string; da
   const numeros = Object.fromEntries(
     ITENS_PRODUCAO.map((i) => [i.id, lerQuantidade(textos[i.id], 'decimal' in i && i.decimal) ?? 0]),
   ) as Itens;
-  const avisos = avisosProducao(numeros, taloes);
+  const valoresQap = numerosQap(textosQap);
+  const avisos = [...avisosProducao(numeros, taloes), ...avisosQap(valoresQap, relatos)];
+  const relatosVisiveis = relatosPedidos(valoresQap, relatos);
+  const idExistente = p.existente?.id;
+
+  useEffect(() => {
+    if (!idExistente) return;
+    let vivo = true;
+    buscarQapDoLancamento(db, idExistente)
+      .then((q) => {
+        if (!vivo) return;
+        if (q) {
+          setTextosQap(textosQapDe(q.valores));
+          setRelatos(q.relatos);
+        }
+        setQapPronto(true);
+      })
+      .catch(() => vivo && setErroQap('Não foi possível carregar o QAP deste lançamento. Abra de novo para corrigir.'));
+    return () => {
+      vivo = false;
+    };
+  }, [idExistente]);
 
   function incluirTalao() {
     const e = validarTalao(novoTalao, taloes);
@@ -211,9 +256,15 @@ function FormProducao(p: { unidade: UnidadeId; sigla: string; autor?: string; da
     if (e) return;
     setTaloes((t) => [
       ...t,
-      { numero: normalizarTalao(novoTalao.numero), bopc: normalizarTalao(novoTalao.bopc), data: novoTalao.data, natureza: novoTalao.natureza },
+      {
+        numero: normalizarTalao(novoTalao.numero),
+        bopc: normalizarTalao(novoTalao.bopc),
+        data: novoTalao.data,
+        natureza: novoTalao.natureza,
+        ...extrasDoTalao(novoTalao),
+      },
     ]);
-    setNovoTalao((t) => ({ ...t, numero: '', bopc: '', natureza: '' }));
+    setNovoTalao((t) => ({ ...t, numero: '', bopc: '', natureza: '', dp: '', bopm: '', hora: '' }));
   }
 
   function aoTeclarTalao(e: KeyboardEvent<HTMLInputElement>) {
@@ -228,14 +279,28 @@ function FormProducao(p: { unidade: UnidadeId; sigla: string; autor?: string; da
     setErro('');
     const r = validarProducao({ data: p.data, pelotao: p.pelotao, turno: p.turno, textos, taloes }, p.unidade, hojeISO());
     setErros(r.erros);
-    if (!r.itens) return;
+    const eq: Partial<Record<ItemQap, string>> = {};
+    for (const i of ITENS_QAP) if (lerQuantidade(textosQap[i.id]) === null) eq[i.id] = 'Só números inteiros.';
+    setErrosQap(eq);
+    const relatoLongo = RELATOS_QAP.find((x) => relatos[x.id].length > LIMITE_RELATO);
+    if (relatoLongo) setErroQap(`Relato de ${relatoLongo.rotulo.toLowerCase()} com até ${LIMITE_RELATO} caracteres.`);
+    if (!r.itens || Object.keys(eq).length || relatoLongo || !qapPronto) return;
     if (novoTalao.numero.trim() || novoTalao.bopc.trim() || novoTalao.natureza) {
       setErroTalao('Toque em "Incluir flagrante" (ou apague os números) antes de salvar.');
       return;
     }
     setOcupado(true);
     try {
-      await salvarProducao(db, { unidade: p.unidade, data: p.data, pelotao: p.pelotao, turno: p.turno, itens: r.itens, taloes, por: autor });
+      await salvarProducao(db, {
+        unidade: p.unidade,
+        data: p.data,
+        pelotao: p.pelotao,
+        turno: p.turno,
+        itens: r.itens,
+        taloes,
+        por: autor,
+        qap: { valores: numerosQap(textosQap), relatos },
+      });
       setMensagem(`Lançamento do ${rotuloPelotao(p.pelotao, p.unidade, p.turno)} de ${formatarData(p.data)} salvo.`);
     } catch {
       setErro('Não foi possível salvar. Verifique a conexão e tente de novo.');
@@ -251,6 +316,8 @@ function FormProducao(p: { unidade: UnidadeId; sigla: string; autor?: string; da
       setConfirmarExclusao(false);
       setTextos(textosDe());
       setTaloes([]);
+      setTextosQap(textosQapDe());
+      setRelatos(relatosVazios());
       setMensagem('Lançamento apagado.');
     } catch {
       setErro('Não foi possível apagar. Tente de novo.');
@@ -300,6 +367,55 @@ function FormProducao(p: { unidade: UnidadeId; sigla: string; autor?: string; da
         </fieldset>
       ))}
 
+      <h3 className="titulo-secao">Quadro de Atividades (QAP)</h3>
+      <p className="item-info">O que o QAP do CPA pede e não está acima. Deixe em branco o que foi zero.</p>
+      {erroQap && (
+        <p className="mensagem erro" role="alert">
+          {erroQap}
+        </p>
+      )}
+      {!qapPronto && !erroQap && <p className="carregando">Carregando o QAP deste lançamento…</p>}
+      {GRUPOS_QAP.map((g) => (
+        <fieldset key={g.id} className="cartao grupo" disabled={!qapPronto}>
+          <legend>{g.rotulo}</legend>
+          <div className="grade-producao">
+            {ITENS_QAP.filter((i) => i.grupo === g.id).map((i) => (
+              <Campo key={i.id} rotulo={i.rotulo} erro={errosQap[i.id]}>
+                <input
+                  inputMode="numeric"
+                  autoComplete="off"
+                  placeholder="0"
+                  value={textosQap[i.id]}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setTextosQap((t) => ({ ...t, [i.id]: v }));
+                  }}
+                />
+              </Campo>
+            ))}
+          </div>
+        </fieldset>
+      ))}
+      {relatosVisiveis.length > 0 && (
+        <fieldset className="cartao grupo" disabled={!qapPronto}>
+          <legend>QAP · Relatos</legend>
+          {RELATOS_QAP.filter((x) => relatosVisiveis.includes(x.id)).map((x) => (
+            <Campo key={x.id} rotulo={x.rotulo}>
+              <textarea
+                rows={3}
+                maxLength={LIMITE_RELATO}
+                placeholder={x.modelo}
+                value={relatos[x.id]}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setRelatos((r) => ({ ...r, [x.id]: v }));
+                }}
+              />
+            </Campo>
+          ))}
+        </fieldset>
+      )}
+
       <fieldset className="cartao grupo">
         <legend>Flagrantes de delito</legend>
         <p className="item-info">
@@ -342,6 +458,39 @@ function FormProducao(p: { unidade: UnidadeId; sigla: string; autor?: string; da
               }}
             />
           </Campo>
+          <Campo rotulo="DP (QAP, opcional)">
+            <input
+              autoComplete="off"
+              placeholder="ex: 30º DP"
+              value={novoTalao.dp ?? ''}
+              onKeyDown={aoTeclarTalao}
+              onChange={(e) => {
+                const v = e.target.value;
+                setNovoTalao((t) => ({ ...t, dp: v }));
+              }}
+            />
+          </Campo>
+          <Campo rotulo="Nº do BOPM (QAP, opcional)">
+            <input
+              autoComplete="off"
+              value={novoTalao.bopm ?? ''}
+              onKeyDown={aoTeclarTalao}
+              onChange={(e) => {
+                const v = e.target.value;
+                setNovoTalao((t) => ({ ...t, bopm: v }));
+              }}
+            />
+          </Campo>
+          <Campo rotulo="Hora (QTR, opcional)">
+            <input
+              type="time"
+              value={novoTalao.hora ?? ''}
+              onChange={(e) => {
+                const v = e.target.value;
+                setNovoTalao((t) => ({ ...t, hora: v }));
+              }}
+            />
+          </Campo>
           <Campo rotulo="Natureza da ocorrência">
             <select
               value={novoTalao.natureza}
@@ -371,6 +520,9 @@ function FormProducao(p: { unidade: UnidadeId; sigla: string; autor?: string; da
                 <span>
                   Talão <strong>{t.numero}</strong> · BOPC {t.bopc ? <strong>{t.bopc}</strong> : <em>a completar</em>} · {formatarData(t.data)} ·{' '}
                   {t.natureza ? rotuloNatureza(t.natureza) : <em>natureza a completar</em>}
+                  {t.dp ? ` · ${t.dp}` : ''}
+                  {t.bopm ? ` · BOPM ${t.bopm}` : ''}
+                  {t.hora ? ` · ${t.hora}` : ''}
                 </span>
                 <button
                   className="botao-tirar-talao"
@@ -414,7 +566,7 @@ function FormProducao(p: { unidade: UnidadeId; sigla: string; autor?: string; da
             </button>
           </span>
         )}
-        <button className="botao destaque" type="submit" disabled={ocupado}>
+        <button className="botao destaque" type="submit" disabled={ocupado || !qapPronto}>
           {ocupado ? 'Salvando…' : p.existente ? 'Salvar correção' : 'Salvar lançamento'}
         </button>
       </div>

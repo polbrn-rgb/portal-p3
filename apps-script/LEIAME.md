@@ -4,6 +4,23 @@ Roda na conta **8bpmmp3@gmail.com**, separado da planilha do numerador (não mex
 A cada 10 minutos ele cria/move os eventos de Prazo CPA e Prazo Cia, e para o CFP cria a pasta, o evento
 na agenda do CFP e a linha na aba Operações.
 
+## Arquivos (um por assunto)
+
+O motor é dividido em vários `.gs` para nenhum arquivo ficar grande demais. No Apps Script todos dividem o mesmo
+escopo: uma função de um arquivo chama a de outro normalmente.
+
+- `Motor.gs`: configuração (`CONFIG_P3`), instalação, diagnóstico, a rodada do motor e as demandas/agendas.
+- `Logica.gs`: regras puras (sem Google), testadas pelo `npm test`.
+- Um arquivo por assunto: `Firestore`, `Pendentes`, `ChecklistOperacoes`, `AgendaCfp`, `Efetivo`, `Eap`,
+  `ControleOperacoes`, `DocumentosMensais`, `Icc`, `EmailPortal`, `Acessos`, `Rac`, `BancoDados` e `Qap`.
+
+Os testes barram: arquivo com erro de sintaxe, arquivo acima de 60 KB, e a mesma função ou constante em dois arquivos
+(no Google isso troca uma pela outra sem aviso). O **diagnostico** acusa arquivo faltando no projeto. Assunto novo =
+arquivo novo, incluído na lista `ARQUIVOS_DO_MOTOR` do `Motor.gs`.
+
+A publicação é automática pelo GitHub (seção abaixo). Só se precisar colar à mão: crie no editor um arquivo para cada
+`.gs` desta pasta (botão **+** → Script, com o mesmo nome) e cole todos.
+
 ## Instalação (uma vez)
 
 1. Entre em <https://script.google.com> com a conta **8bpmmp3@gmail.com** → **Novo projeto**.
@@ -149,7 +166,7 @@ implantação e `npm run deploy:regras`.
 
 ## Publicação automática pelo GitHub (sem copiar e colar)
 
-Depois de configurado, todo merge na `main` que mexer em `apps-script/` envia o **Motor.gs**, o **Logica.gs** e o
+Depois de configurado, todo merge na `main` que mexer em `apps-script/` envia **todos os `.gs`** desta pasta e o
 **appsscript.json** para o projeto e já faz a **Nova versão** da implantação (a URL continua a mesma).
 Acompanhe em GitHub → **Actions → publicar Apps Script** (✅ = publicado).
 

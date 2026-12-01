@@ -1,0 +1,83 @@
+// Parte do motor do Portal P3 (Apps Script). Todos os arquivos .gs do projeto dividem o mesmo escopo:
+// as funções daqui chamam as do Motor.gs, do Logica.gs e dos outros arquivos. Publicado pelo GitHub (veja LEIAME.md).
+
+// ---------- E-mails do funcional -> aba Demandas Pendentes ----------
+
+var FOLGA_EMAILS_MS = 10 * 60 * 1000;
+
+/**
+ * Traz os e-mails que a caixa funcional encaminhou desde a última busca.
+ * Cada e-mail vira um documento com id fixo ("email_" + id da mensagem): nunca entra duas vezes.
+ * Se algum falhar, a marca de tempo não avança e a próxima rodada tenta de novo.
+ */
+function importarEmails_() {
+  var props = PropertiesService.getScriptProperties();
+  var agora = Date.now();
+  // Primeira vez: busca as últimas 24 horas.
+  var desde = (Number(props.getProperty('EMAILS_DESDE')) || agora - 24 * 3600 * 1000) - FOLGA_EMAILS_MS;
+  var busca = 'from:' + CONFIG_P3.EMAIL_FUNCIONAL + ' after:' + Math.floor(desde / 1000) + ' -in:trash -in:spam';
+  var etiqueta = GmailApp.getUserLabelByName(CONFIG_P3.ETIQUETA_GMAIL) || GmailApp.createLabel(CONFIG_P3.ETIQUETA_GMAIL);
+  var erros = [];
+  var novos = 0;
+  GmailApp.search(busca, 0, 50).forEach(function (conversa) {
+    conversa.getMessages().forEach(function (msg) {
+      if (msg.getDate().getTime() < desde || !ehDoFuncional(msg.getFrom(), CONFIG_P3.EMAIL_FUNCIONAL)) return;
+      try {
+        if (importarEmail_(msg, conversa)) novos++;
+      } catch (e) {
+        erros.push(msg.getSubject() + ': ' + e.message);
+      }
+    });
+    conversa.addLabel(etiqueta);
+  });
+  if (erros.length) throw new Error(erros.join(' | '));
+  props.setProperty('EMAILS_DESDE', String(agora));
+  return novos;
+}
+
+function caminhoDocs_() {
+  return 'projects/' + CONFIG_P3.PROJETO + '/databases/(default)/documents';
+}
+
+/** true = entrou agora; false = já estava no portal. */
+function importarEmail_(msg, conversa) {
+  var id = 'email_' + msg.getId();
+  var existe = firestore_('get', caminhoDocs_() + '/caixaEntrada/' + id + '?mask.fieldPaths=status');
+  if (existe.status === 200) return false;
+  var item = pendenteDoEmail({
+    assunto: msg.getSubject(),
+    corpo: msg.getPlainBody(),
+    dataEntrada: Utilities.formatDate(msg.getDate(), 'America/Sao_Paulo', 'yyyy-MM-dd'),
+    recebidoEm: msg.getDate().toISOString(),
+    link: conversa.getPermalink()
+  }, salvarAnexos_(msg));
+  var r = firestore_('post', caminhoDocs_() + '/caixaEntrada?documentId=' + id, { fields: jsParaValor(item).mapValue.fields });
+  if (r.status === 409) return false;
+  if (r.status !== 200) throw new Error('Firestore ' + r.status + ': ' + JSON.stringify(r.json));
+  return true;
+}
+
+function pastaAnexos_() {
+  var props = PropertiesService.getScriptProperties();
+  var id = CONFIG_P3.PASTA_ANEXOS || props.getProperty('PASTA_ANEXOS');
+  if (id) return DriveApp.getFolderById(id);
+  var pasta = DriveApp.createFolder('Portal P3 - Anexos');
+  props.setProperty('PASTA_ANEXOS', pasta.getId());
+  return pasta;
+}
+
+/** Anexos vão para o Drive da P/3; o portal guarda só o nome e o link. */
+function salvarAnexos_(msg) {
+  var lista = msg.getAttachments({ includeInlineImages: false });
+  if (!lista.length) return [];
+  var pasta = pastaAnexos_();
+  return lista.map(function (a) {
+    var arquivo = pasta.createFile(a.copyBlob()).setName(a.getName());
+    return { nome: a.getName(), url: arquivo.getUrl() };
+  });
+}
+
+/** Rode pelo editor para buscar os e-mails agora e ver quantos entraram. */
+function testarEmails() {
+  Logger.log(importarEmails_() + ' e-mail(s) novo(s) na aba Demandas Pendentes.');
+}

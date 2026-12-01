@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, test } from 'vitest';
+import { codigoDoMotor } from '../appsScript';
 import {
   acessoVazio,
   ehAdminRE,
@@ -19,7 +19,7 @@ import {
 } from '../../src/domain/acessos';
 
 const ctx: Record<string, unknown> = {};
-runInNewContext(readFileSync('apps-script/Logica.gs', 'utf8'), ctx);
+runInNewContext(codigoDoMotor(), ctx);
 const motor = ctx as unknown as {
   emailDeLoginAcesso: (re: string) => string;
   claimsDoAcesso: (a: Record<string, unknown>) => Record<string, unknown>;

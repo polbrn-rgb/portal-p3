@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, test } from 'vitest';
+import { codigoDoMotor } from '../appsScript';
 import {
   DIAS_ORDEM_APOS_FIM,
   diasDoPeriodo,
@@ -19,7 +19,7 @@ import {
 } from '../../src/domain/cgp';
 
 const logica: Record<string, unknown> = {};
-runInNewContext(readFileSync('apps-script/Logica.gs', 'utf8'), logica);
+runInNewContext(codigoDoMotor(), logica);
 
 const m = (id: string, inicio: string, fim: string) => ({ id, inicio, fim }) as MissaoCgp;
 

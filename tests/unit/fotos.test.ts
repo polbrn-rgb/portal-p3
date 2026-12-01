@@ -1,11 +1,11 @@
-import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, test } from 'vitest';
+import { codigoDoMotor } from '../appsScript';
 import { apagaEm, DIAS_NO_SISTEMA, PRAZO_DESDE, textoApagaEm } from '../../src/domain/fotos';
 import { nomeArquivoFotoCgp } from '../../src/domain/cgp';
 
 const logica: Record<string, unknown> = {};
-runInNewContext(readFileSync('apps-script/Logica.gs', 'utf8'), logica);
+runInNewContext(codigoDoMotor(), logica);
 
 describe('fotos: 15 dias no sistema', () => {
   test('portal e motor usam o mesmo prazo e a mesma data de início', () => {
