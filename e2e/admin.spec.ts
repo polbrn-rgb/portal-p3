@@ -17,7 +17,7 @@ test('aba Administrador: senha própria, sub-abas e manutenção das listas do n
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
 
   const subabas = page.getByRole('navigation', { name: 'Administrador' });
-  await expect(subabas.getByRole('link')).toHaveText(['Numeração', 'Acessos', 'Listas do numerador', 'Assinaturas de e-mail', 'Zerar portal']);
+  await expect(subabas.getByRole('link')).toHaveText(['Numeração', 'Acessos', 'Listas do numerador', 'Assinaturas de e-mail', 'Pré-preenchimento', 'Zerar portal']);
   await expect(page.getByRole('heading', { name: 'Numeração' })).toBeVisible();
   expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
 
@@ -25,6 +25,21 @@ test('aba Administrador: senha própria, sub-abas e manutenção das listas do n
   await subabas.getByRole('link', { name: 'Zerar portal' }).click();
   await page.getByRole('button', { name: /Zerar portal/ }).click();
   await expect(page.getByText('Digite ZERAR para confirmar.')).toBeVisible();
+
+  // Pré-preenchimento pela produção: mostra a situação; salva o mesmo início do global-setup (não mexe nos outros testes).
+  await subabas.getByRole('link', { name: 'Pré-preenchimento' }).click();
+  await expect(page.getByText('Agora: ligado a partir dos dados de JAN/2000')).toBeVisible();
+  const chave = page.getByLabel('Pré-preencher pela produção');
+  await chave.uncheck();
+  await expect(page.getByLabel('A partir dos dados de')).toHaveCount(0);
+  await chave.check();
+  await page.getByLabel('A partir dos dados de').fill('');
+  await page.getByRole('button', { name: 'Salvar' }).click();
+  await expect(page.getByText('Escolha o primeiro mês com a produção completa.')).toBeVisible();
+  await page.getByLabel('A partir dos dados de').fill('2000-01');
+  await page.getByRole('button', { name: 'Salvar' }).click();
+  await expect(page.getByText('Ligado a partir dos dados de JAN/2000.')).toBeVisible();
+  expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
 
   // Listas: incluir um responsável, ver no cadastro de demanda, retirar.
   await subabas.getByRole('link', { name: 'Listas do numerador' }).click();

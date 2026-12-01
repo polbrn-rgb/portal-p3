@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { camposDaUnidade, DOCUMENTOS } from '../../src/domain/documentosMensais';
-import { DA_PRODUCAO, divergencias, iccDoMes, preencherDaProducao, racDaProducao, situacaoProducaoMes } from '../../src/domain/integracao';
+import { DA_PRODUCAO, divergencias, iccDoMes, integracaoAtiva, preencherDaProducao, racDaProducao, situacaoProducaoMes } from '../../src/domain/integracao';
 import { producaoAtual, racVazio, totalPelotao } from '../../src/domain/rac';
 import { diasDoMes, IDS_ITENS, itensZerados, lerItens, pelotoesDa, type Itens, type Producao, type Talao } from '../../src/domain/producao';
 import type { UnidadeId } from '../../src/domain/unidades';
@@ -190,5 +190,18 @@ describe('produção → documentos mensais', () => {
     const r = (iccId: string, n: number) => ({ iccId, oficiais: 1, sargentos: 2, cabos: n });
     expect(iccDoMes(iccs, [r('a', 10), r('b', 5), r('c', 100)], '2026-10')).toBe(21);
     expect(iccDoMes(iccs, [r('c', 100)], '2026-10')).toBeNull();
+  });
+});
+
+describe('pré-preenchimento ligado a partir do mês escolhido no Administrador', () => {
+  test('desligado (sem início): nenhum documento pré-preenche', () => {
+    expect(integracaoAtiva('veiculos-apreendidos', '2026-11', null)).toBe(false);
+    expect(integracaoAtiva('veiculos-apreendidos', '2026-11', '')).toBe(false);
+  });
+  test('ligado: só do mês de início em diante, e só nos documentos com 🔗', () => {
+    expect(integracaoAtiva('veiculos-apreendidos', '2027-02', '2027-03')).toBe(false);
+    expect(integracaoAtiva('veiculos-apreendidos', '2027-03', '2027-03')).toBe(true);
+    expect(integracaoAtiva('veiculos-apreendidos', '2028-01', '2027-03')).toBe(true);
+    expect(integracaoAtiva('plano-diretor', '2028-01', '2027-03')).toBe(false);
   });
 });

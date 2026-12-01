@@ -3,6 +3,7 @@ import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/
 import { doc, setDoc, type Firestore } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { alterarLista, observarListas } from '../../src/data/listas';
+import { observarInicioProducao, salvarInicioProducao } from '../../src/data/producaoDocs';
 import { adicionarItem, alternarItem, listasPadrao, type Listas } from '../../src/domain/listasConfig';
 
 let env: RulesTestEnvironment;
@@ -45,5 +46,27 @@ describe('listas do numerador', () => {
     await expect(alterarLista(p3, 'responsaveis', (l) => adicionarItem(l, 'Sd X'))).rejects.toThrow();
     await expect(setDoc(doc(p3, 'config/listas'), { responsaveis: [] })).rejects.toThrow();
     await setDoc(doc(p3, 'config/docsMensais'), { documentos: [] });
+  });
+});
+
+describe('início do pré-preenchimento pela produção (config/producaoDocs)', () => {
+  // Espera o valor chegar (o primeiro aviso pode vir do cache local, ainda com o valor antigo).
+  const inicioAgora = (db: Firestore, esperado: string | null = null) =>
+    new Promise<string | null>((ok, falha) => {
+      const parar = observarInicioProducao(db, (v) => v === esperado && (parar(), ok(v)), falha);
+    });
+
+  test('sem nada gravado está desligado; só o Administrador liga; todos os logados leem', async () => {
+    const cia = env.authenticatedContext('conta-1cia', { perfil: 'unidade', unidade: '1cia' }).firestore() as unknown as Firestore;
+    const anonimo = env.unauthenticatedContext().firestore() as unknown as Firestore;
+    expect(await inicioAgora(cia)).toBeNull();
+    await expect(salvarInicioProducao(p3, '2027-03')).rejects.toThrow();
+    await expect(salvarInicioProducao(cia, '2027-03')).rejects.toThrow();
+    await salvarInicioProducao(admin, '2027-03');
+    expect(await inicioAgora(cia, '2027-03')).toBe('2027-03');
+    expect(await inicioAgora(p3, '2027-03')).toBe('2027-03');
+    await expect(inicioAgora(anonimo)).rejects.toThrow();
+    await salvarInicioProducao(admin, null);
+    expect(await inicioAgora(cia)).toBeNull();
   });
 });

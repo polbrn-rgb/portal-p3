@@ -42,13 +42,17 @@ test('Documentos Mensais: vem pré-preenchido da produção dos pelotões; a Cia
   const veiculos = page.getByRole('article', { name: 'Veículos Apreendidos' });
   await expect(veiculos.getByRole('list', { name: /Envios/ })).toContainText(`⏳ ${sigla}`);
   await expect(veiculos).toContainText(`${sigla} corrigiu o que veio pré-preenchido: Caminhões (veio 0 → enviado 1)`);
-  // As Cias sem produção completa aparecem no alerta e com ⚠️ nos documentos integrados.
-  await expect(page.getByRole('alert', { name: 'Produção incompleta' })).toContainText('1ª');
-  await expect(veiculos.getByRole('list', { name: /Envios/ })).toContainText('⚠️ 1ª');
+  // Sem alerta vermelho: os chips mostram só a situação do envio; quem não tem produção completa aparece numa linha discreta.
+  await expect(page.getByText(/Pré-preenchimento pela produção dos pelotões: ligado a partir/)).toBeVisible();
+  await expect(page.getByRole('alert', { name: 'Produção incompleta' })).toHaveCount(0);
+  await expect(veiculos.getByRole('list', { name: /Envios/ })).not.toContainText('⚠️');
+  await expect(veiculos).toContainText(/Sem produção completa \(preenchem à mão\):.*1ª/);
 
   // Planilhas do ano todo só guardam a cópia; arquivar pede confirmação.
   const arquivar = page.getByRole('article', { name: celular ? 'Dados Sobre BO Eletrônico' : 'Avaliação Periódica e Cumprimento de Metas' });
   await arquivar.getByRole('button', { name: '📦 Arquivar cópia' }).click();
+  // Avisa quem ainda não enviou: depois de arquivado, o mês fica fechado para elas.
+  await expect(arquivar.getByRole('alertdialog')).toContainText('⚠️ Ainda não enviaram: 1ª');
   await arquivar.getByRole('alertdialog').getByRole('button', { name: 'Sim, arquivar' }).click();
   await expect(arquivar.getByRole('button', { name: '⏳ Arquivando…' })).toBeDisabled();
   expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
