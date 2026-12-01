@@ -1,14 +1,13 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
-/** Entrada antiga (conta da unidade). */
+/** Conta antiga da unidade: a tela não tem mais essa entrada; no emulador o portal expõe um atalho só para os testes. */
 export async function entrar(page: Page, unidade: string, senha: string, opcoes: { naTelaInicial?: boolean } = {}) {
   await page.goto('/');
   await page.getByRole('button', { name: 'Entrar', exact: true }).waitFor();
-  const antiga = page.getByRole('button', { name: 'Entrar com a conta da unidade (antiga)' });
-  if (await antiga.isVisible()) await antiga.click();
-  await page.getByLabel('Unidade').selectOption(unidade);
-  await page.getByLabel(/^Senha\s*\*?$/).fill(senha);
-  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await page.evaluate(
+    ([id, s]) => (window as unknown as { __entrarConta: (i: string, s: string) => Promise<unknown> }).__entrarConta(id, s),
+    [unidade, senha],
+  );
   if (unidade === 'p3' && !opcoes.naTelaInicial) await irParaNumeradorP3(page);
 }
 
@@ -27,8 +26,6 @@ export async function irParaNumeradorP3(page: Page) {
 export async function entrarRE(page: Page, re: string, senha: string) {
   await page.goto('/');
   await page.getByRole('button', { name: 'Entrar', exact: true }).waitFor();
-  const pessoal = page.getByRole('button', { name: 'Entrar com RE e senha pessoal' });
-  if (await pessoal.isVisible()) await pessoal.click();
   await page.getByLabel('RE').fill(re);
   await page.getByLabel(/^Senha\s*\*?$/).fill(senha);
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();

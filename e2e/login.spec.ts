@@ -15,16 +15,17 @@ test('P/3 entra direto no Painel → Prazos', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Painel de prazos' })).toBeVisible();
 });
 
-test('senha errada mostra aviso e não entra', async ({ page }) => {
-  await entrar(page, 'ft', 'senha-errada');
-  await expect(page.getByRole('alert')).toHaveText('Senha incorreta.');
-  await expect(page.getByRole('button', { name: 'Sair' })).toHaveCount(0);
+test('a tela só tem a entrada por RE (a da conta da unidade foi retirada)', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByLabel('RE')).toBeVisible();
+  await expect(page.getByLabel('Unidade')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /conta da unidade/ })).toHaveCount(0);
 });
 
-test('o aparelho lembra a última unidade escolhida', async ({ page }) => {
-  await entrar(page, '4cia', SENHA_TESTE);
-  await page.getByRole('button', { name: 'Sair' }).click();
-  await expect(page.getByLabel('Unidade')).toHaveValue('4cia');
+test('senha errada mostra aviso e não entra', async ({ page }) => {
+  await entrarRE(page, '130155-1', 'senha-errada');
+  await expect(page.getByRole('alert')).toHaveText('Senha incorreta.');
+  await expect(page.getByRole('button', { name: 'Sair' })).toHaveCount(0);
 });
 
 test('sem senha: avisa no próprio campo, em vermelho, e não entra', async ({ page }) => {
@@ -74,21 +75,16 @@ test.describe('login por RE', () => {
   });
 });
 
-test('👁 mostra e oculta a senha digitada (RE e conta da unidade)', async ({ page }) => {
+test('👁 mostra e oculta a senha digitada', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Entrar', exact: true }).waitFor();
-  for (const modo of ['Entrar com RE e senha pessoal', 'Entrar com a conta da unidade (antiga)']) {
-    const troca = page.getByRole('button', { name: modo });
-    if (await troca.isVisible()) await troca.click();
-    const senha = page.getByLabel(/^Senha\s*\*?$/);
-    await senha.fill('minha-senha');
-    await expect(senha).toHaveAttribute('type', 'password');
-    await page.getByRole('button', { name: 'Mostrar senha' }).click();
-    await expect(senha).toHaveAttribute('type', 'text');
-    await expect(senha).toHaveValue('minha-senha');
-    await page.getByRole('button', { name: 'Ocultar senha' }).click();
-    await expect(senha).toHaveAttribute('type', 'password');
-  }
+  const senha = page.getByLabel(/^Senha\s*\*?$/);
+  await senha.fill('minha-senha');
+  await expect(senha).toHaveAttribute('type', 'password');
+  await page.getByRole('button', { name: 'Mostrar senha' }).click();
+  await expect(senha).toHaveAttribute('type', 'text');
+  await expect(senha).toHaveValue('minha-senha');
+  await page.getByRole('button', { name: 'Ocultar senha' }).click();
+  await expect(senha).toHaveAttribute('type', 'password');
 });
 
 test('P/3 sai numa aba qualquer e, ao entrar de novo, cai no Painel → Prazos', async ({ page }) => {
