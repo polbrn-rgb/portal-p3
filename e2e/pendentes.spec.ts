@@ -56,6 +56,14 @@ test('Ordem Verbal pede quem deu a ordem e leva isso para a demanda', async ({ p
   await expect(page.getByLabel(/^Origem/)).toHaveValue('Ordem Verbal');
   await expect(page.getByLabel(/^Quem deu a ordem/)).toHaveValue('Cmt Btl');
   await expect(page.getByLabel('Nº da origem')).toHaveCount(0);
+
+  // No Numerador da P/3 a linha "Ordem verbal de …" não aparece mais embaixo do número.
+  await page.getByLabel('Categoria').selectOption('Escoltas');
+  await page.getByRole('button', { name: 'Salvar' }).click();
+  await page.getByRole('link', { name: 'Ver lista' }).click();
+  const item = page.getByRole('link', { name: new RegExp(ordem) });
+  await expect(item).toBeVisible();
+  await expect(item).not.toContainText('Ordem verbal de');
 });
 
 test('descartar pede confirmação e pode ser desfeito', async ({ page }, info) => {

@@ -20,6 +20,9 @@ test('demanda vai para a Cia só para cumprir: sem resposta e sem aceite da P/3'
   await page.getByRole('link', { name: 'Ver lista' }).click();
   await expect(linkDaDemanda()).toContainText('Em aberto');
   await expect(linkDaDemanda()).not.toContainText('responderam');
+  // No Numerador aparecem os dois prazos: o do CPA e o da Cia (e cabe na tela do celular).
+  await expect(linkDaDemanda()).toContainText('Prazo CPA 31/12/2099 · Prazo Cia 30/12/2099');
+  expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
   await sair(page);
 
   // A 4ª Cia não vê nada dessa demanda
