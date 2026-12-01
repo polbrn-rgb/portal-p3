@@ -298,7 +298,10 @@ type PropsItem = { demanda: Demanda; hoje: string };
 function ItemDemanda({ demanda: d, hoje }: PropsItem) {
   const situacao = situacaoDaDemanda(d, hoje);
   const destinos = d.destinos.map(siglaDoDestino).join(', ');
-  const prazo = d.prazoCPA ? `Prazo CPA ${formatarData(d.prazoCPA)}` : d.prazoCia ? `Prazo Cia ${formatarData(d.prazoCia)}` : '';
+  // Os dois prazos, quando houver: o do CPA e o da Cia.
+  const prazo = [d.prazoCPA && `Prazo CPA ${formatarData(d.prazoCPA)}`, d.prazoCia && `Prazo Cia ${formatarData(d.prazoCia)}`]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <a className={`item-demanda borda-${situacao}`} href={`#/demanda/${d.id}`}>
       <span className="item-topo">
@@ -306,7 +309,6 @@ function ItemDemanda({ demanda: d, hoje }: PropsItem) {
         <span className={`selo selo-${situacao}`}>{ROTULO_SITUACAO[situacao]}</span>
       </span>
       <span className="item-saida">{d.saida}</span>
-      {d.origem === 'Ordem Verbal' && d.quemOrdenou && <span className="item-info">Ordem verbal de {d.quemOrdenou}</span>}
       {d.observacao.trim() && (
         <span className="item-obs" title={d.observacao}>
           📝 {d.observacao.trim()}
