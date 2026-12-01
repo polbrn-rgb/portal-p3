@@ -68,6 +68,13 @@ Contadores em `contadoresCia/{cia}_{ano}_{TIPO}`; demandas em `demandasCia`. Uma
   e, se quiser, a ordem de serviço. Ao gerar o número, a missão já vai para o CGP. Se o envio ao CGP falhar, o número
   continua valendo e dá para enviar depois, abrindo a demanda.
 
+### Backup da Cia/FT
+
+Na aba **Numerador** de cada Cia/FT, **⬇️ Baixar backup (Excel)** baixa no computador da Cia um arquivo
+`Backup <Cia> <data>.xlsx` com o numerador inteiro (aba Numerador) e toda a produção dos pelotões (abas Produção -
+Lançamentos, Por dia e Flagrantes). Cada Cia só baixa o que é dela (as regras do banco conferem). Lê o banco uma vez
+(~1 leitura por demanda já aberta na tela + 1 por pelotão por dia lançado). Montagem em `src/domain/backupCia.ts`.
+
 ## CGP e Sala de Operações das Cias/FT
 
 Cada Cia/FT tem as abas **CGP** e **Sala de Operações** (esta ainda em construção). A Cia administra o CGP, e uma

@@ -181,3 +181,9 @@ export async function buscarProducaoDoPeriodo(db: Firestore, de: string, ate: st
   const s = await getDocs(query(collection(db, COLECAO_PRODUCAO), ...filtros));
   return s.docs.map((d) => paraProducao(d.id, d.data()));
 }
+
+/** Toda a produção da Cia/FT (backup no computador da Cia). Leitura única: ~1 documento por pelotão por dia lançado. */
+export async function buscarProducaoDaCia(db: Firestore, unidade: UnidadeId): Promise<Producao[]> {
+  const s = await getDocs(query(collection(db, COLECAO_PRODUCAO), where('unidadeId', '==', unidade)));
+  return s.docs.map((d) => paraProducao(d.id, d.data()));
+}

@@ -17,7 +17,10 @@ import {
   type ErrosDemandaCia,
 } from '../../domain/numeradorCia';
 import { UNIDADES, type UnidadeId } from '../../domain/unidades';
+import { buscarProducaoDaCia } from '../../data/producao';
+import { abasDoBackupCia, nomeBackupCia } from '../../domain/backupCia';
 import { db } from '../../lib/firebase';
+import { baixarXlsx } from '../../lib/xlsx';
 import { irPara } from '../../lib/navegacao';
 import { quemSou } from '../../lib/quemSou';
 import { Campo } from '../Campo';
@@ -74,11 +77,7 @@ export function ListaNumeradorCia(p: { unidade: UnidadeId; lista: DemandaCia[]; 
       </div>
       <input className="busca" type="search" placeholder="Buscar nº, assunto, responsável…" value={texto} onChange={(e) => setTexto(e.target.value)} />
 
-      {p.erro && (
-        <p className="mensagem erro" role="alert">
-          {p.erro}
-        </p>
-      )}
+      <Mensagem tipo="erro">{p.erro}</Mensagem>
       {p.carregando && <p className="carregando">Carregando…</p>}
       {!p.carregando && !p.erro && visiveis.length === 0 && <p className="vazio">Nada por aqui.</p>}
 
@@ -111,7 +110,36 @@ export function ListaNumeradorCia(p: { unidade: UnidadeId; lista: DemandaCia[]; 
           );
         })}
       </ul>
+      {!p.carregando && !p.erro && <BackupCia unidade={p.unidade} demandas={p.lista} />}
     </section>
+  );
+}
+
+/** Baixa no computador da Cia um Excel com o numerador inteiro e toda a produção dos pelotões. */
+function BackupCia({ unidade, demandas }: { unidade: UnidadeId; demandas: DemandaCia[] }) {
+  const [baixando, setBaixando] = useState(false);
+  const [erro, setErro] = useState('');
+  async function baixar() {
+    setErro('');
+    setBaixando(true);
+    try {
+      const producao = await buscarProducaoDaCia(db, unidade);
+      baixarXlsx(nomeBackupCia(unidade, hojeISO()), abasDoBackupCia(unidade, demandas, producao));
+    } catch {
+      setErro('Não foi possível montar o backup. Verifique a conexão e tente de novo.');
+    }
+    setBaixando(false);
+  }
+  return (
+    <div className="cartao grupo" aria-label="Backup da Cia">
+      <p className="pendente-detalhe">
+        Cópia de segurança no seu computador: o numerador inteiro e toda a produção dos pelotões, num Excel só. Baixe de tempos em tempos e guarde.
+      </p>
+      <button className="botao secundario" type="button" disabled={baixando} onClick={baixar}>
+        {baixando ? 'Montando o backup…' : '⬇️ Baixar backup (Excel)'}
+      </button>
+      <Mensagem tipo="erro">{erro}</Mensagem>
+    </div>
   );
 }
 
