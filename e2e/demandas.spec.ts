@@ -201,7 +201,9 @@ test('painel de prazos conta a demanda atrasada e leva para a lista filtrada', a
   await irPara(page, 'Painel');
   await expect(page.getByRole('heading', { name: 'Painel de prazos' })).toBeVisible();
   expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
-  await expect(page.getByRole('table')).toContainText('CIA FT');
+  // A P/3 não espera resposta das Cias: o painel não tem mais "Cias atrasadas" nem a tabela por Cia.
+  await expect(page.getByRole('table')).toHaveCount(0);
+  await expect(page.getByText('Cias atrasadas')).toHaveCount(0);
 
   // Aba Estatístico P/3: o painel estatístico (o Dashboard do numerador antigo).
   await page.getByRole('navigation', { name: 'Painel' }).getByRole('link', { name: 'Estatístico P/3' }).click();

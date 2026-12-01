@@ -56,10 +56,9 @@ describe('painel estatístico', () => {
     expect(e.porTipoSaida[0]).toEqual({ rotulo: 'OFÍCIO', valor: 3 });
   });
 
-  test('Cia atrasada usa o andamento das Cias', () => {
+  test('prazo da Cia vencido não muda o status (a P/3 não espera resposta)', () => {
     const d = demanda({ dataEntrada: '2026-11-01', prazoCia: '2026-11-10', destinos: ['1cia'] });
-    const s = montarEstatisticas([d], HOJE, () => ({ pendentes: 1, respondidas: 0 }));
-    expect(s.porStatus).toEqual([{ rotulo: 'Cia Atrasada', valor: 1 }]);
+    expect(montarEstatisticas([d], HOJE).porStatus).toEqual([{ rotulo: 'Em aberto', valor: 1 }]);
   });
 });
 

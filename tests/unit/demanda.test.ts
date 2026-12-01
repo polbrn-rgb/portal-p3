@@ -128,8 +128,8 @@ describe('situacaoDaDemanda', () => {
   test('prazo do CPA hoje = Vence Hoje, mesmo com Cia atrasada', () => {
     expect(s({ prazoCPA: HOJE, prazoCia: '2026-11-10' })).toBe('vence_hoje');
   });
-  test('só o prazo da Cia vencido = Cia Atrasada', () => {
-    expect(s({ prazoCPA: '2026-11-20', prazoCia: '2026-11-12' })).toBe('cia_atrasada');
+  test('prazo da Cia vencido não muda nada (a P/3 não espera resposta) = Em aberto', () => {
+    expect(s({ prazoCPA: '2026-11-20', prazoCia: '2026-11-12' })).toBe('em_aberto');
   });
   test('sem prazo vencido = Em aberto', () => {
     expect(s({})).toBe('em_aberto');

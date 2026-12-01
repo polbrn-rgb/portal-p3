@@ -358,7 +358,7 @@ function rodarMotor_(esperaMs, opcoes) {
   }
 }
 
-// Status em que o encaminhamento ainda aparece na tela da Cia (igual a STATUS_PENDENTES + 'respondido' no portal).
+// Status em que o encaminhamento ainda aparece na tela da Cia (igual a STATUS_ATIVOS no portal).
 var STATUS_ENC_NA_TELA = ['novo', 'visualizado', 'em_andamento', 'devolvido', 'respondido'];
 
 /**

@@ -3,12 +3,11 @@ import { demandaVazia, type Demanda } from '../../src/domain/demanda';
 import {
   abaDoEncaminhamento,
   abaDoPedido,
-  andamentoPorDemanda,
-  encAtrasado,
   novoEncaminhamento,
   planejarEncaminhamentos,
   resumoDaDemanda,
   saiDaTelaDaCia,
+  venceHojeNaCia,
   type Encaminhamento,
   type StatusEnc,
 } from '../../src/domain/encaminhamento';
@@ -82,27 +81,19 @@ describe('planejarEncaminhamentos', () => {
   });
 });
 
-describe('andamento e visão da Cia', () => {
-  test('conta pendentes e respondidas por demanda', () => {
-    const r = andamentoPorDemanda([
-      { demandaId: '10', status: 'novo' },
-      { demandaId: '10', status: 'devolvido' },
-      { demandaId: '10', status: 'respondido' },
-      { demandaId: '11', status: 'respondido' },
-    ]);
-    expect(r).toEqual({ '10': { pendentes: 2, respondidas: 1 }, '11': { pendentes: 0, respondidas: 1 } });
-  });
-
-  test('atrasado só se o prazo passou e a Cia ainda não respondeu', () => {
-    expect(encAtrasado({ status: 'em_andamento', prazoCia: '2026-11-12' }, HOJE)).toBe(true);
-    expect(encAtrasado({ status: 'respondido', prazoCia: '2026-11-12' }, HOJE)).toBe(false);
-    expect(encAtrasado({ status: 'novo', prazoCia: HOJE }, HOJE)).toBe(false);
-    expect(encAtrasado({ status: 'novo', prazoCia: '' }, HOJE)).toBe(false);
+describe('visão da Cia', () => {
+  test('"vence hoje" só para demanda ainda ativa na Cia com prazo hoje', () => {
+    expect(venceHojeNaCia({ status: 'visualizado', prazoCia: HOJE }, HOJE)).toBe(true);
+    expect(venceHojeNaCia({ status: 'novo', prazoCia: '2026-11-14' }, HOJE)).toBe(false);
+    expect(venceHojeNaCia({ status: 'aceito', prazoCia: HOJE }, HOJE)).toBe(false);
+    expect(venceHojeNaCia({ status: 'novo', prazoCia: '' }, HOJE)).toBe(false);
   });
 
   test('aba de cada status na tela da Cia', () => {
-    expect(abaDoEncaminhamento('devolvido')).toBe('pendentes');
-    expect(abaDoEncaminhamento('respondido')).toBe('respondidas');
+    // Demanda recebida fica em Pendentes (a Cia cumpre até o prazo), inclusive as antigas já respondidas.
+    for (const s of ['novo', 'visualizado', 'em_andamento', 'respondido', 'devolvido'] as const) {
+      expect(abaDoEncaminhamento(s)).toBe('pendentes');
+    }
     // Solicitação de efetivo e EAP seguem a mesma ideia (sem Finalizadas).
     expect(abaDoPedido(false)).toBe('pendentes');
     expect(abaDoPedido(true)).toBe('respondidas');
@@ -111,29 +102,13 @@ describe('andamento e visão da Cia', () => {
   });
 });
 
-describe('situação com as respostas das Cias', () => {
-  const duasCias = demanda({ destinos: ['1cia', '2cia'], prazoCPA: '2026-11-20', prazoCia: '2026-11-12' });
-  const sem = { pendentes: 0, respondidas: 0 };
-
-  test('"Cias responderam" só quando TODAS responderam', () => {
-    expect(situacaoDaDemanda(duasCias, HOJE, { pendentes: 1, respondidas: 1 })).toBe('cia_atrasada');
-    expect(situacaoDaDemanda(duasCias, HOJE, { pendentes: 0, respondidas: 2 })).toBe('respondida');
-  });
-
-  test('sem encaminhamentos encontrados não vira "Cias responderam" (era o erro)', () => {
-    expect(situacaoDaDemanda(duasCias, HOJE, sem)).toBe('cia_atrasada');
-    expect(situacaoDaDemanda({ ...duasCias, prazoCia: '' }, HOJE, sem)).toBe('em_aberto');
-  });
-
-  test('respostas aceitas pela P/3 contam; aceite de Cia que saiu da demanda não conta', () => {
-    expect(situacaoDaDemanda({ ...duasCias, ciasAceitas: ['1cia', '2cia'] }, HOJE, sem)).toBe('respondida');
-    expect(situacaoDaDemanda({ ...duasCias, ciasAceitas: ['1cia'] }, HOJE, { pendentes: 0, respondidas: 1 })).toBe('respondida');
-    expect(situacaoDaDemanda({ ...duasCias, ciasAceitas: ['1cia', '5cia'] }, HOJE, sem)).toBe('cia_atrasada');
-  });
-
-  test('sem as respostas carregadas vale só o prazo; sem Cia nos destinos nunca é "Cias responderam"', () => {
-    expect(situacaoDaDemanda(duasCias, HOJE)).toBe('cia_atrasada');
-    expect(situacaoDaDemanda(demanda({ destinos: ['p1'] }), HOJE, sem)).toBe('em_aberto');
+describe('situação não depende das Cias (a P/3 não espera resposta)', () => {
+  test('Cia com prazo vencido e sem resposta não muda a situação: só o prazo do CPA conta', () => {
+    const d = demanda({ destinos: ['1cia', '2cia'], prazoCPA: '2026-11-20', prazoCia: '2026-11-12' });
+    expect(situacaoDaDemanda(d, HOJE)).toBe('em_aberto');
+    expect(situacaoDaDemanda({ ...d, prazoCPA: HOJE }, HOJE)).toBe('vence_hoje');
+    expect(situacaoDaDemanda({ ...d, prazoCPA: '2026-11-12' }, HOJE)).toBe('atrasado');
+    expect(situacaoDaDemanda({ ...d, status: 'concluido', prazoCPA: '2026-11-12' }, HOJE)).toBe('concluido');
   });
 });
 
@@ -141,25 +116,18 @@ describe('saiDaTelaDaCia (limpeza automática da tela da Cia)', () => {
   const HOJE = '2026-11-14';
   const em = (iso: string) => ({ toDate: () => new Date(`${iso}T15:00:00`) });
 
-  test('com prazo: respondida/finalizada sai um dia depois do prazo', () => {
-    for (const status of ['respondido', 'aceito', 'cancelado'] as const) {
+  test('com prazo: sai um dia depois do prazo, qualquer que seja o status', () => {
+    for (const status of ['novo', 'visualizado', 'respondido', 'aceito', 'cancelado'] as const) {
       expect(saiDaTelaDaCia({ status, prazoCia: '2026-11-13' }, HOJE)).toBe(true);
       expect(saiDaTelaDaCia({ status, prazoCia: '2026-11-14' }, HOJE)).toBe(false);
       expect(saiDaTelaDaCia({ status, prazoCia: '2026-11-20' }, HOJE)).toBe(false);
     }
   });
 
-  test('o que ainda depende da Cia fica, mesmo atrasado', () => {
-    for (const status of ['novo', 'visualizado', 'em_andamento', 'devolvido'] as const) {
-      expect(saiDaTelaDaCia({ status, prazoCia: '2026-10-01' }, HOJE)).toBe(false);
-      expect(saiDaTelaDaCia({ status, prazoCia: '', atualizadoEm: em('2026-10-01') }, HOJE)).toBe(false);
-    }
-  });
-
-  test('sem prazo: sai no dia seguinte ao aceite; respondida sem aceite fica', () => {
+  test('sem prazo: fica até a P/3 finalizar e sai no dia seguinte', () => {
+    expect(saiDaTelaDaCia({ status: 'visualizado', prazoCia: '', atualizadoEm: em('2026-10-01') }, HOJE)).toBe(false);
     expect(saiDaTelaDaCia({ status: 'aceito', prazoCia: '', atualizadoEm: em('2026-11-13') }, HOJE)).toBe(true);
     expect(saiDaTelaDaCia({ status: 'aceito', prazoCia: '', atualizadoEm: em('2026-11-14') }, HOJE)).toBe(false);
-    expect(saiDaTelaDaCia({ status: 'respondido', prazoCia: '', atualizadoEm: em('2026-10-01') }, HOJE)).toBe(false);
     expect(saiDaTelaDaCia({ status: 'aceito', prazoCia: '', atualizadoEm: null }, HOJE)).toBe(false);
   });
 });

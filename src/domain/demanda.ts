@@ -10,7 +10,7 @@ import {
   type RespostaSN,
   type TipoSaida,
 } from './listas';
-import { ORDEM_DESTINOS, UNIDADES, type DestinoId, type UnidadeId } from './unidades';
+import { ORDEM_DESTINOS, UNIDADES, type DestinoId } from './unidades';
 
 // 'excluido': some de todas as listas; o documento fica só para o número não se perder (e o motor limpar as agendas).
 export type StatusDemanda = 'em_aberto' | 'concluido' | 'excluido';
@@ -53,8 +53,6 @@ export type Demanda = DadosDemanda & {
   automacaoPendente?: boolean;
   /** Só operações: espelha o "concluída" do checklist (o portal busca só as com false). */
   operacaoEncerrada?: boolean;
-  /** Cias cuja resposta a P/3 aceitou (gravado pela P/3 ao aceitar). */
-  ciasAceitas?: UnidadeId[];
   /** PDF que veio da pendente (SEI / Ordem Verbal); some quando a demanda é finalizada. */
   arquivoId?: string;
   arquivoNome?: string;

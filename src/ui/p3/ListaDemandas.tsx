@@ -1,19 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { numeroExibido } from '../../domain/numeracao';
 import { alterarStatus, buscarConcluidas, excluirDemanda } from '../../data/demandas';
-import { observarAbertosP3 } from '../../data/encaminhamentos';
 import { formatarData, hojeISO } from '../../domain/datas';
 import type { Demanda } from '../../domain/demanda';
-import { andamentoPorDemanda, type Andamento, type Encaminhamento } from '../../domain/encaminhamento';
-import { contarRespostas, filtrarDemandas, ROTULO_SITUACAO, situacaoDaDemanda, type Situacao } from '../../domain/situacao';
+import { filtrarDemandas, ROTULO_SITUACAO, situacaoDaDemanda, type Situacao } from '../../domain/situacao';
 import { siglaDoDestino } from '../../domain/unidades';
 import { db } from '../../lib/firebase';
-import { useAoVivo } from '../../lib/useAoVivo';
 import { useDemandasAbertas } from '../../lib/useDemandasAbertas';
 import { Mensagem } from '../Mensagem';
 
 type Aba = 'abertas' | 'concluidas';
-const FILTROS: (Situacao | 'todas')[] = ['todas', 'atrasado', 'vence_hoje', 'cia_atrasada', 'respondida', 'em_aberto'];
+const FILTROS: (Situacao | 'todas')[] = ['todas', 'atrasado', 'vence_hoje', 'em_aberto'];
 
 export function ListaDemandas({ filtroInicial = 'todas' }: { filtroInicial?: Situacao | 'todas' }) {
   const hoje = hojeISO();
@@ -21,14 +18,6 @@ export function ListaDemandas({ filtroInicial = 'todas' }: { filtroInicial?: Sit
   const [texto, setTexto] = useState('');
   const [filtro, setFiltro] = useState<Situacao | 'todas'>(filtroInicial);
   const abertas = useDemandasAbertas();
-  const encsAbertos = useAoVivo<Encaminhamento[]>((ok, erro) => observarAbertosP3(db, ok, erro), []);
-  const andamento = useMemo(
-    () => (encsAbertos.valor ? andamentoPorDemanda(encsAbertos.valor) : undefined),
-    [encsAbertos.valor],
-  );
-  // Sem os encaminhamentos carregados, a situação usa só os prazos.
-  const SEM_ABERTOS: Andamento = { pendentes: 0, respondidas: 0 };
-  const andamentoDe = (d: Demanda): Andamento | undefined => (andamento ? (andamento[d.id] ?? SEM_ABERTOS) : undefined);
 
   const [concluidas, setConcluidas] = useState<Demanda[]>([]);
   const [temMais, setTemMais] = useState(true);
@@ -108,15 +97,14 @@ export function ListaDemandas({ filtroInicial = 'todas' }: { filtroInicial?: Sit
   const contagem = useMemo(() => {
     const c: Record<string, number> = { todas: abertas.lista.length };
     for (const d of abertas.lista) {
-      const s = situacaoDaDemanda(d, hoje, andamentoDe(d));
+      const s = situacaoDaDemanda(d, hoje);
       c[s] = (c[s] ?? 0) + 1;
     }
     return c;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [abertas.lista, hoje, andamento]);
+  }, [abertas.lista, hoje]);
 
   const base = aba === 'abertas' ? abertas.lista : concluidas;
-  const visiveis = filtrarDemandas(base, texto, aba === 'abertas' ? filtro : 'todas', hoje, andamentoDe);
+  const visiveis = filtrarDemandas(base, texto, aba === 'abertas' ? filtro : 'todas', hoje);
   const carregando = aba === 'abertas' ? abertas.carregando : carregandoMais && concluidas.length === 0;
   const erro = aba === 'abertas' ? abertas.erro : erroConcluidas;
 
@@ -189,7 +177,7 @@ export function ListaDemandas({ filtroInicial = 'todas' }: { filtroInicial?: Sit
       <ul className="lista">
         {visiveis.map((d) => (
           <li key={d.id} className="linha-com-lixeira">
-            <ItemDemanda demanda={d} hoje={hoje} andamento={andamentoDe(d)} />
+            <ItemDemanda demanda={d} hoje={hoje} />
             <div className="acoes-item">
             {d.status === 'em_aberto' && (
               <button
@@ -305,14 +293,11 @@ function Confirmar({ demanda: d, titulo, texto, botao, classeBotao = 'perigo', o
   );
 }
 
-type PropsItem = { demanda: Demanda; hoje: string; andamento?: Andamento };
+type PropsItem = { demanda: Demanda; hoje: string };
 
-function ItemDemanda({ demanda: d, hoje, andamento }: PropsItem) {
-  const situacao = situacaoDaDemanda(d, hoje, andamento);
-  const conta = andamento ? contarRespostas(d, andamento) : undefined;
-  const respostas =
-    d.status === 'em_aberto' && conta && conta.total > 0 ? ` (${conta.responderam}/${conta.total} responderam)` : '';
-  const destinos = d.destinos.map(siglaDoDestino).join(', ') + respostas;
+function ItemDemanda({ demanda: d, hoje }: PropsItem) {
+  const situacao = situacaoDaDemanda(d, hoje);
+  const destinos = d.destinos.map(siglaDoDestino).join(', ');
   const prazo = d.prazoCPA ? `Prazo CPA ${formatarData(d.prazoCPA)}` : d.prazoCia ? `Prazo Cia ${formatarData(d.prazoCia)}` : '';
   return (
     <a className={`item-demanda borda-${situacao}`} href={`#/demanda/${d.id}`}>

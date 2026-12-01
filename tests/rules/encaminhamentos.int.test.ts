@@ -1,20 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, deleteDoc, doc, getDocs, updateDoc, type Firestore } from 'firebase/firestore';
+import { deleteDoc, doc, updateDoc, type Firestore } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { alterarStatus, atualizarDemanda, criarDemanda, encaminhamentosDaDemanda, obterDemanda } from '../../src/data/demandas';
-import {
-  aceitarResposta,
-  devolverResposta,
-  marcarEmAndamento,
-  marcarVisualizado,
-  observarDaUnidade,
-  responder,
-} from '../../src/data/encaminhamentos';
+import { marcarVisualizado, observarDaUnidade } from '../../src/data/encaminhamentos';
 import { dadosDe, demandaVazia, type DadosDemanda } from '../../src/domain/demanda';
 import type { Encaminhamento, StatusEnc } from '../../src/domain/encaminhamento';
 
-// Fluxo real P/3 -> Cia -> P/3 no emulador, com as regras de segurança ligadas.
+// Fluxo real P/3 -> Cia no emulador, com as regras de segurança ligadas.
 let env: RulesTestEnvironment;
 let p3: Firestore;
 
@@ -92,44 +85,33 @@ describe('encaminhamento automático', () => {
   });
 });
 
-describe('resposta da Cia e decisão da P/3', () => {
-  test('Cia vê, trabalha e responde; P/3 devolve; Cia corrige; P/3 aceita', async () => {
+describe('Cia só recebe a demanda (a P/3 não espera resposta)', () => {
+  test('Cia marca que visualizou; não consegue responder nem mudar o status por conta própria', async () => {
     const id = String(await criarDemanda(p3, dados(['1cia'])));
     const db1 = cia('1cia');
-
     let [e] = await listaDaCia('1cia');
     await marcarVisualizado(db1, e);
-    await marcarEmAndamento(db1, { ...e, status: 'visualizado' });
-    await responder(db1, e, '  Policiamento realizado.  ', 'Sd Silva');
-
     [e] = await listaDaCia('1cia');
-    expect(e).toMatchObject({ status: 'respondido', resposta: 'Policiamento realizado.', respondidoPor: 'Sd Silva' });
+    expect(e.status).toBe('visualizado');
 
-    await aceitarResposta(p3, e);
-    expect((await obterDemanda(p3, id))?.ciasAceitas).toEqual(['1cia']);
-    await devolverResposta(p3, e, 'Falta o efetivo empregado.');
-    expect((await obterDemanda(p3, id))?.ciasAceitas).toEqual([]);
-    [e] = await listaDaCia('1cia');
-    expect(e).toMatchObject({ status: 'devolvido', motivoDevolucao: 'Falta o efetivo empregado.' });
-
-    await responder(db1, e, 'Policiamento com 4 PMs.', 'Sd Silva');
-    [e] = await listaDaCia('1cia');
-    await aceitarResposta(p3, e);
-    expect(await statusPorUnidade(id)).toEqual({ '1cia': 'aceito' });
-
-    expect((await obterDemanda(p3, id))?.ciasAceitas).toEqual(['1cia']);
-
-    const hist = await getDocs(collection(p3, 'demandas', id, 'historico'));
-    expect(hist.docs.map((h) => h.data().acao).sort()).toEqual(['criada', 'resposta_aceita', 'resposta_aceita', 'resposta_devolvida']);
+    const ref = doc(db1, 'encaminhamentos', e.id);
+    await expect(updateDoc(ref, { status: 'respondido', resposta: 'Feito.', respondidoPor: 'Sd Silva' })).rejects.toThrow();
+    await expect(updateDoc(ref, { status: 'em_andamento' })).rejects.toThrow();
+    await expect(updateDoc(ref, { status: 'aceito' })).rejects.toThrow();
+    // Ver de novo não volta a gravar (já está visualizado).
+    await expect(updateDoc(ref, { status: 'visualizado', lidoEm: new Date() })).rejects.toThrow();
+    expect(await statusPorUnidade(id)).toEqual({ '1cia': 'visualizado' });
   });
 
-  test('concluir a demanda aceita o que foi respondido e cancela o que estava pendente', async () => {
-    const id = String(await criarDemanda(p3, dados(['1cia', '2cia'])));
+  test('concluir a demanda finaliza todas as Cias ativas; Cia retirada continua cancelada', async () => {
+    const id = String(await criarDemanda(p3, dados(['1cia', '2cia', '3cia'])));
     const [e1] = await listaDaCia('1cia');
-    await responder(cia('1cia'), e1, 'Feito.', 'Cb Lima');
+    await marcarVisualizado(cia('1cia'), e1);
+    const antes = dadosDe((await obterDemanda(p3, id))!);
+    await atualizarDemanda(p3, id, antes, { ...antes, destinos: ['1cia', '2cia'] });
 
     await alterarStatus(p3, id, 'concluido');
-    expect(await statusPorUnidade(id)).toEqual({ '1cia': 'aceito', '2cia': 'cancelado' });
+    expect(await statusPorUnidade(id)).toEqual({ '1cia': 'aceito', '2cia': 'aceito', '3cia': 'cancelado' });
   });
 });
 
@@ -141,7 +123,6 @@ describe('demanda apagada fora da lixeira', () => {
     const respondida = await criarDemanda(p3, dados(['2cia']));
     const [r] = await encaminhamentosDaDemanda(p3, String(respondida));
     await marcarVisualizado(cia('2cia'), r);
-    await responder(cia('2cia'), { ...r, status: 'visualizado' }, 'Feito.', 'Cb PM Teste');
     await env.withSecurityRulesDisabled(async (ctx) => {
       const admin = ctx.firestore() as unknown as Firestore;
       await deleteDoc(doc(admin, 'demandas', String(apagada))); // ex.: apagada direto no Firebase
