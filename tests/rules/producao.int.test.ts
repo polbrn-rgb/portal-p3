@@ -3,6 +3,7 @@ import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestE
 import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, orderBy, query, serverTimestamp, setDoc, updateDoc, where, type Firestore } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import {
+  buscarProducaoDaCia,
   buscarProducaoDoPeriodo,
   excluirProducao,
   observarPrimeiroLancamento,
@@ -68,6 +69,16 @@ describe('produção diária dos pelotões', () => {
     expect(todas.map((l) => l.unidadeId).sort()).toEqual(['1cia', 'ft']);
     await assertFails(salvarProducao(p3(), lancamento()));
     await assertFails(getDocs(collection(como({ perfil: 'cfp' }), 'producao')));
+  });
+
+  test('backup: a Cia lê toda a produção dela (vários meses), e não a de outra Cia', async () => {
+    await salvarProducao(cia('1cia'), lancamento());
+    await salvarProducao(cia('1cia'), lancamento({ data: '2026-10-05', taloes: [] }));
+    await salvarProducao(cia('2cia'), lancamento({ unidade: '2cia', taloes: [] }));
+    const minhas = await buscarProducaoDaCia(cia('1cia'), '1cia');
+    expect(minhas.map((l) => l.data).sort()).toEqual(['2026-10-05', '2026-11-20']);
+    await assertFails(buscarProducaoDaCia(cia('2cia'), '1cia'));
+    await assertFails(buscarProducaoDaCia(como({ perfil: 'cfp' }), '1cia'));
   });
 
   test('o banco recusa: pelotão que a unidade não tem, número negativo, item a mais, dia trocado e "lançado por" alterado', async () => {

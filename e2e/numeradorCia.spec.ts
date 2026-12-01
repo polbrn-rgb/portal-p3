@@ -1,5 +1,7 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { entrar, irParaAbaCia } from './ajuda';
+import { deszipar } from '../src/lib/zipLeitura';
+import { entrar, irParaAbaCia, sobraLateral } from './ajuda';
 import { SENHA_TESTE } from './dados';
 
 // Numerador da Cia: gera o número no padrão da Cia e põe o prazo na agenda dela.
@@ -20,6 +22,18 @@ test('Numerador da Cia: número 8BPMM-xxx/303/AA e prazo na Agenda', async ({ pa
   await expect(page.locator('.numero-gerado')).toHaveText(new RegExp(`^OFÍCIO 8BPMM-\\d{3}/303/${ano}$`));
   await page.getByRole('link', { name: 'Voltar ao Numerador' }).click();
   await expect(page.getByText(assunto)).toBeVisible();
+
+  // Backup no computador da Cia: Excel com o numerador (e a produção), com o nome da Cia e a data.
+  await expect(sobraLateral(page)).resolves.toBeLessThanOrEqual(0);
+  const baixou = page.waitForEvent('download');
+  await page.getByRole('button', { name: '⬇️ Baixar backup (Excel)' }).click();
+  const arquivo = await baixou;
+  expect(arquivo.suggestedFilename()).toBe(`Backup 3ª CIA ${prazo}.xlsx`);
+  const planilha = await deszipar(new Uint8Array(await readFile((await arquivo.path())!)));
+  const abas = new TextDecoder().decode(planilha.get('xl/workbook.xml'));
+  expect(abas).toContain('Numerador');
+  expect(abas).toContain('Produção - Lançamentos');
+  expect(new TextDecoder().decode(planilha.get('xl/worksheets/sheet1.xml'))).toContain(assunto);
 
   await irParaAbaCia(page, 'Agenda');
   await page.getByRole('tab', { name: 'Dia' }).click();
