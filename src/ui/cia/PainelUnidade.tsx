@@ -1,28 +1,27 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import type { PrazoP3 } from '../../domain/agenda';
 import { Agenda } from '../p3/Agenda';
 import { numeroExibido } from '../../domain/numeracao';
 import { observarEapDaUnidade } from '../../data/eap';
 import { observarSolicitacoesDaUnidade } from '../../data/efetivo';
-import { marcarEmAndamento, marcarVisualizado, observarDaUnidade, responder } from '../../data/encaminhamentos';
+import { marcarVisualizado, observarDaUnidade } from '../../data/encaminhamentos';
 import { formatarData, hojeISO } from '../../domain/datas';
 import type { RespostaEap } from '../../domain/eap';
 import type { SolicitacaoEfetivo } from '../../domain/efetivo';
 import {
   abaDoEncaminhamento,
   abaDoPedido,
-  encAtrasado,
   ROTULO_ENC,
   saiDaTelaDaCia,
+  venceHojeNaCia,
   type AbaUnidade,
   type Encaminhamento,
 } from '../../domain/encaminhamento';
 import type { UnidadeId } from '../../domain/unidades';
 import { db } from '../../lib/firebase';
-import { irPara, useHash } from '../../lib/navegacao';
+import { useHash } from '../../lib/navegacao';
 import { useAoVivo } from '../../lib/useAoVivo';
 import { BaixarPdf } from '../BaixarPdf';
-import { Campo } from '../Campo';
 import { MenuLateral } from '../MenuLateral';
 import { observarEnviosDaUnidade } from '../../data/documentosMensais';
 import { DOCUMENTOS, mesReferencia, prazoDoDocumento, type EnvioMensal } from '../../domain/documentosMensais';
@@ -31,7 +30,6 @@ import { EapsDaCia, ResponderEap } from './EapCia';
 import { observarIccsAbertas, observarRespostasIccDaUnidade } from '../../data/icc';
 import type { Icc, RespostaIcc } from '../../domain/icc';
 import { AperfeicoamentoCia, contarPendentesIcc } from './IccCia';
-import { quemSou } from '../../lib/quemSou';
 import { PreencherEfetivo, SolicitacoesEfetivo } from './EfetivoCia';
 import { observarRacMesesAbertos, observarRacsDaUnidade } from '../../data/rac';
 import type { RacMes, RacSalvo } from '../../domain/rac';
@@ -43,7 +41,6 @@ import { observarFotosCgp, observarMissoesCgp, observarRecadosCgp, type RecadoCg
 import type { FotoCgp, MissaoCgp } from '../../domain/cgp';
 import { EnviarAoCgp, missaoDe, PainelCgp } from './Cgp';
 import { SalaDaCia } from './ProducaoCia';
-import { Mensagem } from '../Mensagem';
 
 // Pendentes, Respondidas e Finalizadas ficam juntas numa aba só: o Painel de Demandas (abre sempre nela).
 const SECOES: { id: AbaUnidade; rotulo: string }[] = [
@@ -66,8 +63,6 @@ function abaDaRota(hash: string): AbaCia | undefined {
   return 'demandas';
 }
 
-const CHAVE_NOME = 'portalp3.respondidoPor';
-
 /** Tela das Cias e da Força Tática: menu (lateral no computador, ☰ no celular) e o conteúdo ao lado. */
 export function PainelUnidade({ unidade, sigla }: { unidade: UnidadeId; sigla: string }) {
   const hash = useHash('#/demandas');
@@ -80,7 +75,7 @@ export function PainelUnidade({ unidade, sigla }: { unidade: UnidadeId; sigla: s
     (ok, erro) => observarSolicitacoesDaUnidade(db, unidade, ok, erro),
     [unidade],
   );
-  // Respondidas/finalizadas com o prazo vencido há um dia saem da tela (continuam no Numerador da P/3).
+  // Demandas com o prazo vencido há um dia saem da tela (continuam no Numerador da P/3).
   const hoje = hojeISO();
   const lista = (encs.valor ?? []).filter((e) => !saiDaTelaDaCia(e, hoje));
   const eaps = useAoVivo<RespostaEap[]>((ok, erro) => observarEapDaUnidade(db, unidade, ok, erro), [unidade]);
@@ -126,7 +121,7 @@ export function PainelUnidade({ unidade, sigla }: { unidade: UnidadeId; sigla: s
       id: 'demandas' as AbaCia,
       href: '#/demandas',
       rotulo: 'Painel de Demandas',
-      // O número no menu é o que falta a Cia fazer (as pendentes).
+      // O número no menu é o que a Cia tem para cumprir (as pendentes).
       contador:
         lista.filter((e) => abaDoEncaminhamento(e.status) === 'pendentes').length +
         (solicitacoes.valor ?? []).filter((s) => s.status !== 'respondida').length +
@@ -323,7 +318,7 @@ function prazosDaP3(p: {
       chave: `enc-${e.id}`,
       titulo: `Prazo · ${numeroExibido(e)} — ${e.saida}`,
       data: e.prazoCia,
-      concluido: e.status === 'respondido' || e.status === 'aceito',
+      concluido: e.status === 'aceito',
       href: `#/enc/${e.id}`,
       rotuloLink: 'Abrir demanda',
     });
@@ -429,14 +424,14 @@ function ListaUnidade(p: {
             {!p.carregando && !p.erro && visiveis.length === 0 && <p className="vazio">Nada por aqui.</p>}
             <ul className="lista">
               {visiveis.map((e) => {
-                const atrasado = encAtrasado(e, hoje);
+                const hojeVence = venceHojeNaCia(e, hoje);
                 return (
                   <li key={e.id}>
-                    <a className={`item-demanda item-cia ${atrasado ? 'borda-atrasado' : `borda-enc-${e.status}`}`} href={`#/enc/${e.id}`}>
+                    <a className={`item-demanda item-cia ${hojeVence ? 'borda-vence_hoje' : `borda-enc-${e.status}`}`} href={`#/enc/${e.id}`}>
                       <span className="item-topo">
                         <strong className="item-num">{numeroExibido(e)}</strong>
-                        <span className={`selo ${atrasado ? 'selo-atrasado' : `enc-${e.status}`}`}>
-                          {atrasado ? 'Atrasado' : ROTULO_ENC[e.status]}
+                        <span className={`selo ${hojeVence ? 'selo-vence_hoje' : `enc-${e.status}`}`}>
+                          {hojeVence ? 'Vence hoje' : ROTULO_ENC[e.status]}
                         </span>
                       </span>
                       <span className="item-saida">{e.saida}</span>
@@ -459,20 +454,9 @@ function ListaUnidade(p: {
   );
 }
 
-function lerNome(): string {
-  try {
-    return localStorage.getItem(CHAVE_NOME) ?? '';
-  } catch {
-    return '';
-  }
-}
-
+/** A demanda é só para a Cia cumprir até o prazo: não há resposta para a P/3. */
 function DetalheEncaminhamento({ enc, missoesCgp }: { enc: Encaminhamento; missoesCgp: MissaoCgp[] }) {
-  const [resposta, setResposta] = useState(enc.resposta);
-  const [nome, setNome] = useState(quemSou() ?? (enc.respondidoPor || lerNome()));
-  const [ocupado, setOcupado] = useState(false);
-  const [erro, setErro] = useState('');
-  const [faltando, setFaltando] = useState<{ resposta?: string; nome?: string }>({});
+  const hoje = hojeISO();
   const finalizado = enc.status === 'aceito' || enc.status === 'cancelado';
 
   // Abrir a demanda já avisa a P/3 que a Cia viu.
@@ -482,39 +466,22 @@ function DetalheEncaminhamento({ enc, missoesCgp }: { enc: Encaminhamento; misso
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function executar(acao: () => Promise<void>, voltar: boolean) {
-    setOcupado(true);
-    setErro('');
-    try {
-      await acao();
-      if (voltar) irPara('#/');
-    } catch {
-      setErro('Não foi possível gravar. Verifique a conexão e tente de novo.');
-    }
-    setOcupado(false);
-  }
-
-  function enviar() {
-    const f = {
-      ...(!resposta.trim() ? { resposta: 'Escreva a resposta.' } : {}),
-      ...(!nome.trim() ? { nome: 'Informe quem respondeu (posto/graduação e nome).' } : {}),
-    };
-    setFaltando(f);
-    if (f.resposta || f.nome) return;
-    try {
-      localStorage.setItem(CHAVE_NOME, nome.trim());
-    } catch {
-      /* sem armazenamento: segue */
-    }
-    void executar(() => responder(db, enc, resposta, nome), true);
-  }
-
   return (
     <section className="painel painel-estreito">
       <div className="painel-cabecalho">
         <h2>Demanda {enc.numeroDocumento || `nº ${enc.numero}`}</h2>
         <span className={`selo enc-${enc.status}`}>{ROTULO_ENC[enc.status]}</span>
       </div>
+
+      {enc.prazoCia && !finalizado && (
+        <p className={`mensagem ${enc.prazoCia <= hoje ? 'erro' : 'aviso'}`} role="status">
+          {enc.prazoCia === hoje
+            ? 'O prazo desta demanda vence hoje.'
+            : enc.prazoCia < hoje
+              ? `O prazo desta demanda venceu em ${formatarData(enc.prazoCia)}.`
+              : `Cumprir até ${formatarData(enc.prazoCia)}.`}
+        </p>
+      )}
 
       <div className="cartao grupo">
         <p className="item-saida">{enc.saida}</p>
@@ -550,49 +517,12 @@ function DetalheEncaminhamento({ enc, missoesCgp }: { enc: Encaminhamento; misso
         )}
       </div>
 
-      {enc.status === 'devolvido' && enc.motivoDevolucao && (
-        <p className="mensagem aviso-devolvido" role="status">
-          A P/3 devolveu a resposta: {enc.motivoDevolucao}
-        </p>
-      )}
-
-      <div className="cartao grupo">
-        <Campo rotulo="Resposta" erro={faltando.resposta && !resposta.trim() ? faltando.resposta : undefined} obrigatorio={!finalizado}>
-          <textarea rows={5} value={resposta} disabled={finalizado} onChange={(e) => setResposta(e.target.value)} />
-        </Campo>
-        <Campo rotulo="Respondido por" erro={faltando.nome && !nome.trim() ? faltando.nome : undefined} obrigatorio={!finalizado}>
-          <input
-            value={finalizado ? enc.respondidoPor || nome : nome}
-            disabled={finalizado}
-            readOnly={Boolean(quemSou())}
-            placeholder="Posto/graduação e nome"
-            autoComplete="name"
-            onChange={(e) => setNome(e.target.value)}
-          />
-        </Campo>
-      </div>
-
-      <Mensagem tipo="erro">{erro}</Mensagem>
+      <p className="item-info">A P/3 não aguarda resposta: a Cia decide como cumprir a demanda dentro do prazo.</p>
 
       <div className="barra-acoes">
         <a className="botao secundario" href="#/">
           Voltar
         </a>
-        {!finalizado && enc.status !== 'em_andamento' && enc.status !== 'respondido' && (
-          <button
-            className="botao secundario"
-            type="button"
-            disabled={ocupado}
-            onClick={() => executar(() => marcarEmAndamento(db, enc), false)}
-          >
-            Em andamento
-          </button>
-        )}
-        {!finalizado && (
-          <button className="botao destaque" type="button" disabled={ocupado} onClick={enviar}>
-            {enc.status === 'respondido' ? 'Atualizar resposta' : 'Enviar resposta'}
-          </button>
-        )}
       </div>
     </section>
   );

@@ -1,6 +1,5 @@
 import { repetirSeConcorrencia } from './concorrencia';
 import {
-  arrayRemove,
   collection,
   deleteField,
   doc,
@@ -25,7 +24,7 @@ import {
   novoEncaminhamento,
   planejarEncaminhamentos,
   resumoDaDemanda,
-  STATUS_PENDENTES,
+  STATUS_ATIVOS,
   type Encaminhamento,
 } from '../domain/encaminhamento';
 import { ehOperacao } from '../domain/operacao';
@@ -179,13 +178,9 @@ export async function atualizarDemanda(
       const resumo = resumoDaDemanda(final);
       const agora = serverTimestamp();
 
-      // Cia retirada ou recolocada perde o "aceito" antigo.
-      const unidadeDe = new Map(existentes.map((e) => [e.id, e.unidadeId]));
-      const semAceite = [...plano.cancelar, ...plano.reativar].map((e) => unidadeDe.get(e)).filter(Boolean);
       tx.update(ref, {
         ...mudancas,
         ...(edicaoPrecisaAutomacao(meus) ? { automacaoPendente: true } : {}),
-        ...(semAceite.length ? { ciasAceitas: arrayRemove(...semAceite) } : {}),
         // Demanda antiga (de antes do campo) que vira operação ao editar: entra no checklist como em andamento.
         // As que já eram operação recebem o campo da migração (com o "concluída" do checklist).
         ...(typeof (snap.data() as Partial<Demanda>).operacaoEncerrada !== 'boolean' && !ehOperacao(atual)
@@ -231,7 +226,7 @@ async function arquivoDaDemanda(db: Firestore, id: string): Promise<string | und
 const SEM_ARQUIVO = { arquivoId: deleteField(), arquivoNome: deleteField() };
 
 /**
- * Concluir: o que a Cia ainda devia é cancelado e o que ela já respondeu é aceito.
+ * Concluir: a demanda some como finalizada da tela das Cias (status 'aceito').
  * O PDF da demanda (se houver) é apagado do banco e sai da demanda e das Cias.
  * Reabrir: só a demanda volta a ficar aberta.
  */
@@ -247,7 +242,7 @@ export async function alterarStatus(db: Firestore, id: string, status: StatusDem
   });
   if (status === 'concluido') {
     for (const e of await encaminhamentosDaDemanda(db, id)) {
-      const novo = STATUS_PENDENTES.includes(e.status) ? 'cancelado' : e.status === 'respondido' ? 'aceito' : null;
+      const novo = STATUS_ATIVOS.includes(e.status) ? 'aceito' : null;
       if (novo || (arquivoId && e.arquivoId)) {
         lote.update(doc(db, 'encaminhamentos', e.id), {
           ...(novo ? { status: novo } : {}),

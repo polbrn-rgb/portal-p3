@@ -122,30 +122,18 @@ describe('Cia', () => {
     await assertFails(deleteDoc(doc(db, 'encaminhamentos/d1_1cia')));
   });
 
-  test('responde o próprio encaminhamento', async () => {
-    await assertSucceeds(
-      updateDoc(doc(cia('1cia'), 'encaminhamentos/d1_1cia'), {
-        status: 'respondido',
-        resposta: 'Policiamento realizado.',
-        respondidoPor: 'Sd Silva',
-        respondidoEm: serverTimestamp(),
-      }),
-    );
+  test('só marca o próprio encaminhamento como visualizado (não há resposta para a P/3)', async () => {
+    const enc = doc(cia('1cia'), 'encaminhamentos/d1_1cia');
+    await assertFails(updateDoc(enc, { status: 'respondido', resposta: 'Feito.', respondidoPor: 'Sd Silva', respondidoEm: serverTimestamp() }));
+    await assertFails(updateDoc(enc, { status: 'em_andamento' }));
+    await assertSucceeds(updateDoc(enc, { status: 'visualizado', lidoEm: serverTimestamp() }));
   });
 
   test('não se dá aceite, não muda prazo nem troca de unidade', async () => {
     const enc = doc(cia('1cia'), 'encaminhamentos/d1_1cia');
     await assertFails(updateDoc(enc, { status: 'aceito' }));
-    await assertFails(updateDoc(enc, { status: 'respondido', prazoCia: '2026-12-31' }));
-    await assertFails(updateDoc(enc, { status: 'respondido', unidadeId: '2cia' }));
-  });
-
-  test('marca em andamento e só envia "respondido" com resposta e nome', async () => {
-    const enc = doc(cia('1cia'), 'encaminhamentos/d1_1cia');
-    await assertSucceeds(updateDoc(enc, { status: 'em_andamento' }));
-    await assertFails(updateDoc(enc, { status: 'respondido', resposta: 'Feito.' }));
-    await assertFails(updateDoc(enc, { status: 'respondido', resposta: '', respondidoPor: 'Sd Silva' }));
-    await assertSucceeds(updateDoc(enc, { status: 'respondido', resposta: 'Feito.', respondidoPor: 'Sd Silva' }));
+    await assertFails(updateDoc(enc, { status: 'visualizado', prazoCia: '2026-12-31' }));
+    await assertFails(updateDoc(enc, { status: 'visualizado', unidadeId: '2cia' }));
   });
 
   test('não apaga o motivo da devolução nem mexe no resumo da demanda', async () => {
@@ -155,7 +143,7 @@ describe('Cia', () => {
   });
 
   test('não altera encaminhamento já aceito', async () => {
-    await assertFails(updateDoc(doc(cia('1cia'), 'encaminhamentos/d0_1cia'), { status: 'respondido', resposta: 'x' }));
+    await assertFails(updateDoc(doc(cia('1cia'), 'encaminhamentos/d0_1cia'), { status: 'visualizado' }));
   });
 
   test('não responde encaminhamento de outra Cia', async () => {

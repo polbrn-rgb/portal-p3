@@ -1,5 +1,4 @@
 import type { Demanda } from './demanda';
-import type { Andamento } from './encaminhamento';
 import { ROTULO_SITUACAO, situacaoDaDemanda, type Situacao } from './situacao';
 
 // Painel estatístico (o "Dashboard" do numerador antigo), calculado das demandas do ano.
@@ -14,14 +13,13 @@ export const CAMPOS_ESTATISTICA = [
   'prazoCPA',
   'prazoCia',
   'destinos',
-  'ciasAceitas',
   'responsavel',
   'categoria',
   'tipoSaida',
 ] as const;
 
 export type DemandaEstatistica = Pick<Demanda, 'id' | 'numero' | 'dataEntrada' | 'status' | 'prazoCPA' | 'prazoCia' | 'responsavel' | 'categoria' | 'tipoSaida'> &
-  Partial<Pick<Demanda, 'destinos' | 'ciasAceitas'>>;
+  Partial<Pick<Demanda, 'destinos'>>;
 
 export function resumoEstatistico(d: Demanda): DemandaEstatistica {
   const r: Record<string, unknown> = { id: d.id };
@@ -67,7 +65,7 @@ export type Estatisticas = {
 
 export const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 export const DIAS_SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
-const ORDEM_STATUS: Situacao[] = ['concluido', 'em_aberto', 'respondida', 'vence_hoje', 'cia_atrasada', 'atrasado'];
+const ORDEM_STATUS: Situacao[] = ['concluido', 'em_aberto', 'vence_hoje', 'atrasado'];
 
 /** Conta por um campo de texto, do maior para o menor (empate: ordem alfabética). Vazio vira "Não informado". */
 function contar(lista: readonly DemandaEstatistica[], campo: (d: DemandaEstatistica) => string): Barra[] {
@@ -84,7 +82,6 @@ function contar(lista: readonly DemandaEstatistica[], campo: (d: DemandaEstatist
 export function montarEstatisticas(
   demandas: readonly DemandaEstatistica[],
   hoje: string,
-  andamentoDe: (d: DemandaEstatistica) => Andamento | undefined = () => undefined,
 ): Estatisticas {
   const lista = demandas.filter((d) => d.status !== 'excluido');
   const mesAtual = hoje.slice(0, 7);
@@ -98,7 +95,7 @@ export function montarEstatisticas(
       porMes[m - 1].valor++;
       porDia[new Date(a, m - 1, dia).getDay()].valor++;
     }
-    const s = situacaoDaDemanda(d, hoje, andamentoDe(d));
+    const s = situacaoDaDemanda(d, hoje);
     status.set(s, (status.get(s) ?? 0) + 1);
   }
 

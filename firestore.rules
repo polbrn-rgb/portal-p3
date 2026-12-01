@@ -53,15 +53,12 @@ service cloud.firestore {
     // A Cia só mexe nos campos da resposta, só nos status dela
     // e não altera encaminhamento já aceito ou cancelado pela P/3.
     // Para marcar "respondido" precisa da resposta e do nome de quem respondeu.
-    function respostaDaUnidadeValida() {
+    // A Cia não responde demanda: só marca que visualizou (abrir a demanda).
+    function visualizacaoDaUnidadeValida() {
       let novo = request.resource.data;
-      return novo.diff(resource.data).affectedKeys()
-          .hasOnly(['status', 'resposta', 'respondidoPor', 'respondidoEm', 'lidoEm', 'anexosResposta', 'atualizadoEm'])
-        && !(resource.data.status in ['aceito', 'cancelado'])
-        && novo.status in ['visualizado', 'em_andamento', 'respondido']
-        && (novo.status != 'respondido'
-          || (novo.resposta is string && novo.resposta.size() > 0
-            && novo.respondidoPor is string && novo.respondidoPor.size() > 0));
+      return novo.diff(resource.data).affectedKeys().hasOnly(['status', 'lidoEm'])
+        && resource.data.status == 'novo'
+        && novo.status == 'visualizado';
     }
 
     match /demandas/{demandaId} {
@@ -77,7 +74,7 @@ service cloud.firestore {
       // A observação da demanda é só da P/3: não pode ir para o encaminhamento da Cia.
       allow create: if ehP3() && !('observacao' in request.resource.data);
       allow delete: if ehP3();
-      allow update: if ehP3() || (ehDaMinhaUnidade(resource.data) && respostaDaUnidadeValida());
+      allow update: if ehP3() || (ehDaMinhaUnidade(resource.data) && visualizacaoDaUnidadeValida());
     }
 
     // Checklist Operações (id = número da demanda). A Sala lê para lançar os resultados.

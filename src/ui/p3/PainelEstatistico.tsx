@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { demandasDoAno } from '../../data/estatisticas';
 import { hojeISO } from '../../domain/datas';
-import { andamentoPorDemanda, type Encaminhamento } from '../../domain/encaminhamento';
 import { montarEstatisticas, type DemandaEstatistica } from '../../domain/estatisticas';
 import { db } from '../../lib/firebase';
 import { Barras, Colunas } from '../Graficos';
@@ -9,7 +8,7 @@ import { Barras, Colunas } from '../Graficos';
 const PRIMEIRO_ANO = 2026;
 
 /** O "Dashboard" do numerador antigo, das demandas do portal no ano escolhido. */
-export function PainelEstatistico({ encs }: { encs: Encaminhamento[] }) {
+export function PainelEstatistico() {
   const hoje = hojeISO();
   const anoAtual = Number(hoje.slice(0, 4));
   const [ano, setAno] = useState(anoAtual);
@@ -27,11 +26,7 @@ export function PainelEstatistico({ encs }: { encs: Encaminhamento[] }) {
     };
   }, [ano, recarregar]);
 
-  const andamento = useMemo(() => andamentoPorDemanda(encs), [encs]);
-  const est = useMemo(
-    () => montarEstatisticas(estado.lista, hoje, (d) => andamento[d.id] ?? { pendentes: 0, respondidas: 0 }),
-    [estado.lista, hoje, andamento],
-  );
+  const est = useMemo(() => montarEstatisticas(estado.lista, hoje), [estado.lista, hoje]);
   const anos = Array.from({ length: Math.max(1, anoAtual - PRIMEIRO_ANO + 1) }, (_, i) => anoAtual - i);
 
   return (

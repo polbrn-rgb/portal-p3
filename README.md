@@ -217,8 +217,9 @@ histórico das demandas.
   primeiro que falta, põe o cursor nele e o deixa em vermelho com o aviso (`src/ui/Campo.tsx` e `src/lib/levarAoErro.ts`).
 - **Checklist Operações / Solicitação de efetivo**: depois de enviada, **✏️ Editar solicitação** (prazo, dados, Cias e
   quantidades) e **⬇️ Baixar efetivo (Excel)** com o que as Cias mandaram (abas Efetivo e Resumo).
-- **Tela das Cias se limpa sozinha**: a demanda respondida/finalizada sai da tela da Cia um dia depois do prazo (sem
-  prazo: no dia seguinte ao aceite). O que a Cia ainda não respondeu fica, mesmo atrasado. Nada some do Numerador.
+- **Demanda enviada não espera a Cia**: a P/3 não aguarda resposta nem aceita nada; a Cia vê a demanda só para cumprir
+  até o prazo. Ela sai da tela da Cia um dia depois do prazo (sem prazo: no dia seguinte à finalização pela P/3).
+  Nada some do Numerador.
 - **Aperfeiçoamento → EAP**: a P/3 abre o EAP (mês do EAD e do presencial, período EAD, 3 turmas de Cb/Sd e 2 de
   Subten/Sgt, prazo e vagas por Cia). O motor faz uma cópia zerada da planilha modelo na pasta do EAP, escreve o
   cabeçalho (linhas 4 a 6, títulos e apresentações) e deixa cada turma com as linhas das vagas da Cia. Cada Cia indica o

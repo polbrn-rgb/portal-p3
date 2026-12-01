@@ -1,17 +1,19 @@
 import type { Demanda } from './demanda';
 import { unidadesParaEncaminhar, type UnidadeId } from './unidades';
 
+// A demanda vai para a Cia só para ela cumprir: a P/3 não espera resposta nem aceita nada.
+// 'aceito' = demanda finalizada pela P/3. 'em_andamento', 'respondido' e 'devolvido' só existem em encaminhamentos antigos.
 export type StatusEnc = 'novo' | 'visualizado' | 'em_andamento' | 'respondido' | 'aceito' | 'devolvido' | 'cancelado';
 
-/** Ainda depende da Cia. */
-export const STATUS_PENDENTES: readonly StatusEnc[] = ['novo', 'visualizado', 'em_andamento', 'devolvido'];
+/** Ainda na tela da Cia como recebida (a demanda não foi finalizada nem a Cia retirada). */
+export const STATUS_ATIVOS: readonly StatusEnc[] = ['novo', 'visualizado', 'em_andamento', 'respondido', 'devolvido'];
 
 export const ROTULO_ENC: Record<StatusEnc, string> = {
   novo: 'Novo',
   visualizado: 'Visualizado',
   em_andamento: 'Em andamento',
   respondido: 'Respondido',
-  aceito: 'Aceito',
+  aceito: 'Finalizado',
   devolvido: 'Devolvido',
   cancelado: 'Cancelado',
 };
@@ -111,22 +113,9 @@ export function planejarEncaminhamentos(d: BaseResumo & Pick<Demanda, 'destinos'
   };
 }
 
-export type Andamento = { pendentes: number; respondidas: number };
-
-/** Por demanda: quantas Cias ainda devem resposta e quantas responderam aguardando aceite. */
-export function andamentoPorDemanda(abertos: readonly Pick<Encaminhamento, 'demandaId' | 'status'>[]): Record<string, Andamento> {
-  const r: Record<string, Andamento> = {};
-  for (const e of abertos) {
-    const a = (r[e.demandaId] ??= { pendentes: 0, respondidas: 0 });
-    if (STATUS_PENDENTES.includes(e.status)) a.pendentes++;
-    else if (e.status === 'respondido') a.respondidas++;
-  }
-  return r;
-}
-
-/** Visão da Cia: atrasado = prazo passou e ela ainda não respondeu. */
-export function encAtrasado(e: Pick<Encaminhamento, 'status' | 'prazoCia'>, hoje: string): boolean {
-  return STATUS_PENDENTES.includes(e.status) && !!e.prazoCia && e.prazoCia < hoje;
+/** Visão da Cia: o prazo da demanda é hoje (ela tem que cumprir até o fim do dia). */
+export function venceHojeNaCia(e: Pick<Encaminhamento, 'status' | 'prazoCia'>, hoje: string): boolean {
+  return STATUS_ATIVOS.includes(e.status) && e.prazoCia === hoje;
 }
 
 /** Data AAAA-MM-DD (no horário do aparelho) de um Timestamp do Firestore. '' se não tiver. */
@@ -138,13 +127,11 @@ function diaDe(t: Encaminhamento['atualizadoEm']): string {
 }
 
 /**
- * Sai da tela da Cia (só da tela: o Numerador, a resposta e o backup continuam):
- * - com prazo: um dia depois do prazo, se a Cia já respondeu (ou foi finalizada);
- * - sem prazo: no dia seguinte ao aceite/cancelamento pela P/3.
- * O que ainda depende da Cia (pendente, devolvida, atrasada) nunca sai.
+ * Sai da tela da Cia (só da tela: o Numerador e o backup continuam):
+ * - com prazo: um dia depois do prazo;
+ * - sem prazo: no dia seguinte à finalização/cancelamento pela P/3.
  */
 export function saiDaTelaDaCia(e: Pick<Encaminhamento, 'status' | 'prazoCia' | 'atualizadoEm'>, hoje: string): boolean {
-  if (STATUS_PENDENTES.includes(e.status)) return false;
   if (e.prazoCia) return e.prazoCia < hoje;
   if (e.status !== 'aceito' && e.status !== 'cancelado') return false;
   const finalizado = diaDe(e.atualizadoEm);
@@ -161,9 +148,9 @@ export function abaDoPedido(respondido: boolean): AbaUnidade {
   return respondido ? 'respondidas' : 'pendentes';
 }
 
+/** Demanda recebida fica em Pendentes (a Cia cumpre até o prazo); finalizada pela P/3 vai para Finalizadas. */
 export function abaDoEncaminhamento(status: StatusEnc): AbaUnidade | null {
-  if (STATUS_PENDENTES.includes(status)) return 'pendentes';
-  if (status === 'respondido') return 'respondidas';
+  if (STATUS_ATIVOS.includes(status)) return 'pendentes';
   if (status === 'aceito') return 'finalizadas';
   return null;
 }

@@ -146,7 +146,7 @@ describe('Demandas Pendentes', () => {
       expect(d).toMatchObject({ status: 'concluido' });
       expect(d).not.toHaveProperty('arquivoId');
       const enc = (await getDoc(doc(db, 'encaminhamentos', `${id}_1cia`))).data();
-      expect(enc).toMatchObject({ status: 'cancelado' });
+      expect(enc).toMatchObject({ status: 'aceito' });
       expect(enc).not.toHaveProperty('arquivoId');
       // Reabrir não quebra nada (o PDF já não existe).
       await alterarStatus(db, id, 'em_aberto');

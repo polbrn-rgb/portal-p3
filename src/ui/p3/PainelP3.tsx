@@ -1,7 +1,6 @@
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { contarFotosEncaminhadas } from '../../data/fotosEncaminhadas';
 import { sobDemanda } from '../../lib/sobDemanda';
-import { observarAbertosP3 } from '../../data/encaminhamentos';
 import { garantirCopiaAutomatica } from '../../data/banco';
 import { mesDaCopiaAutomatica } from '../../domain/banco';
 import { hojeISO } from '../../domain/datas';
@@ -20,7 +19,6 @@ import { FormPendente } from './FormPendente';
 import { ListaDemandas } from './ListaDemandas';
 import { ListaPendentes } from './ListaPendentes';
 import { MenuP3, type AbaP3 } from './MenuP3';
-import type { Encaminhamento } from '../../domain/encaminhamento';
 
 // Telas abertas só quando escolhidas no menu: o código delas é baixado na hora.
 const Administrador = sobDemanda(() => import('./Administrador'), 'Administrador');
@@ -39,7 +37,7 @@ const TdsP3 = sobDemanda(() => import('./TdsP3'), 'TdsP3');
 const FotosCias = sobDemanda(() => import('./FotosCias'), 'FotosCias');
 const MissoesCfp = sobDemanda(() => import('../setores/PainelCfp'), 'MissoesCfp');
 
-const FILTROS_VALIDOS = ['atrasado', 'vence_hoje', 'cia_atrasada', 'respondida', 'em_aberto'];
+const FILTROS_VALIDOS = ['atrasado', 'vence_hoje', 'em_aberto'];
 
 type SubAba = { hash: string; rotulo: string; Tela: (p: { operacoes: AoVivo<Operacao[]> }) => ReactNode };
 
@@ -195,6 +193,5 @@ function ConteudoP3({
 
 /** Painel → Estatístico P/3: as demandas do ano (o "Dashboard" do numerador antigo). */
 function EstatisticoP3() {
-  const encs = useAoVivo<Encaminhamento[]>((ok, erro) => observarAbertosP3(db, ok, erro), []);
-  return <PainelEstatistico encs={encs.valor ?? []} />;
+  return <PainelEstatistico />;
 }
