@@ -217,10 +217,11 @@ service cloud.firestore {
     }
 
     // Configuração que o motor lê (publicada pelo portal da P/3).
-    // config/listas (opções do numerador) a P/3 só lê: quem muda é o Administrador.
+    // config/listas (opções do numerador) e config/producaoDocs (início do pré-preenchimento pela produção)
+    // a P/3 só lê: quem muda é o Administrador. O início do pré-preenchimento todos os logados leem.
     match /config/{id} {
-      allow read: if ehP3();
-      allow write: if ehP3() && id != 'listas';
+      allow read: if ehP3() || (id == 'producaoDocs' && logado());
+      allow write: if ehP3() && id != 'listas' && id != 'producaoDocs';
     }
 
     // Arquivos (PDF) guardados em partes: a P/3 envia; a P/3 e as Cias baixam. Não se altera depois de enviado;

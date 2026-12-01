@@ -5,7 +5,8 @@ import { observarProducaoDaCia } from '../../data/producao';
 import { formatarData, hojeISO } from '../../domain/datas';
 import { observarIccs, observarRespostasIccDaUnidade } from '../../data/icc';
 import type { Icc, RespostaIcc } from '../../domain/icc';
-import { DA_PRODUCAO_ANO_ANTERIOR, divergencias, iccDoMes, preencherDaProducao, temIntegracao } from '../../domain/integracao';
+import { DA_PRODUCAO_ANO_ANTERIOR, divergencias, iccDoMes, integracaoAtiva, preencherDaProducao } from '../../domain/integracao';
+import { observarInicioProducao } from '../../data/producaoDocs';
 import { somarMeses } from '../../domain/rac';
 import type { Producao } from '../../domain/producao';
 import {
@@ -108,15 +109,17 @@ export function FormDocumentoCia(p: { documento: DocumentoMensal; unidade: Unida
   const prazo = prazoDoDocumento(d, p.mesRef);
   const s = situacaoEnvio(p.envio, prazo);
 
-  // Produção dos pelotões do mês: pré-preenche o que existe nela (só com a produção completa).
-  const integrado = temIntegracao(d.id);
+  // Produção dos pelotões do mês: pré-preenche o que existe nela (só com a produção completa e a partir do mês
+  // escolhido no Administrador; antes disso a Cia preenche tudo à mão, sem aviso de produção).
+  const inicioProducao = useAoVivo<string | null>((ok, falha) => observarInicioProducao(db, ok, falha), []);
+  const integrado = integracaoAtiva(d.id, p.mesRef, inicioProducao.valor);
   const producao = useAoVivo<Producao[]>(
     (ok, falha) => (integrado ? observarProducaoDaCia(db, p.unidade, p.mesRef, ok, falha) : (ok([]), () => undefined)),
     [integrado, p.unidade, p.mesRef],
     'Não foi possível conferir a produção dos pelotões.',
   );
   // Colunas "ano anterior" (Avaliação Periódica): a produção do mesmo mês do ano anterior, se completa.
-  const comAnoAnterior = d.id in DA_PRODUCAO_ANO_ANTERIOR;
+  const comAnoAnterior = integrado && d.id in DA_PRODUCAO_ANO_ANTERIOR;
   const mesAnoAnterior = somarMeses(p.mesRef, -12);
   const producaoAnoAnterior = useAoVivo<Producao[]>(
     (ok, falha) => (comAnoAnterior ? observarProducaoDaCia(db, p.unidade, mesAnoAnterior, ok, falha) : (ok([]), () => undefined)),

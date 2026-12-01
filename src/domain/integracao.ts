@@ -61,6 +61,14 @@ export const DA_PRODUCAO_ANO_ANTERIOR: Record<string, Record<string, Fonte>> = {
 
 export const temIntegracao = (docId: string): boolean => docId in DA_PRODUCAO;
 
+/**
+ * Pré-preenchimento pela produção ligado para este documento e mês? Só a partir do primeiro mês completo com
+ * produção ("inicio", AAAA-MM, escolhido no Administrador). Sem início: desligado, todos os documentos são preenchidos à mão.
+ */
+export function integracaoAtiva(docId: string, mesRef: string, inicio: string | null | undefined): boolean {
+  return temIntegracao(docId) && !!inicio && mesRef >= inicio;
+}
+
 export type SituacaoProducaoMes = {
   completa: boolean;
   pendencias: PendenciaDia[];

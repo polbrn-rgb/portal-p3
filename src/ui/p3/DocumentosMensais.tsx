@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { marcarFeito, observarEnviosDoMes, observarEstados, pedirArquivamento, publicarConfig } from '../../data/documentosMensais';
 import { observarProducaoDoMes } from '../../data/producao';
-import { divergencias, situacaoProducaoMes, temIntegracao, type SituacaoProducaoMes } from '../../domain/integracao';
+import { divergencias, integracaoAtiva, situacaoProducaoMes, type SituacaoProducaoMes } from '../../domain/integracao';
+import { observarInicioProducao } from '../../data/producaoDocs';
 import type { Producao } from '../../domain/producao';
 import { rotuloMes } from '../../domain/controle';
 import { formatarData, hojeISO } from '../../domain/datas';
@@ -34,20 +35,26 @@ export function DocumentosMensais() {
   const envios = useAoVivo<EnvioMensal[]>((ok, erro) => observarEnviosDoMes(db, mesRef, ok, erro), [mesRef], 'Não foi possível carregar os envios.');
   const estados = useAoVivo<Record<string, EstadoDocumento>>((ok, erro) => observarEstados(db, ok, erro), []);
   const [aviso, setAviso] = useState('');
-  // Produção dos pelotões do mês: sem ela completa, os documentos integrados não são pré-preenchidos.
-  const producao = useAoVivo<Producao[]>((ok, erro) => observarProducaoDoMes(db, mesRef, ok, erro), [mesRef], 'Não foi possível conferir a produção dos pelotões.');
+  // Pré-preenchimento pela produção: só a partir do mês escolhido no Administrador (antes, tudo à mão).
+  const inicio = useAoVivo<string | null>((ok, erro) => observarInicioProducao(db, ok, erro), []).valor ?? null;
+  const docs = documentosDoMes(mesRef);
+  const comProducao = docs.some((d) => integracaoAtiva(d.id, mesRef, inicio));
+  // Produção dos pelotões do mês (só lida com o pré-preenchimento ligado): quem não tem completa preenche à mão.
+  const producao = useAoVivo<Producao[]>(
+    (ok, erro) => (comProducao ? observarProducaoDoMes(db, mesRef, ok, erro) : (ok([]), () => undefined)),
+    [mesRef, comProducao],
+  );
   const hoje = hojeISO();
-  const situacaoProd: Partial<Record<UnidadeId, SituacaoProducaoMes>> = producao.valor
-    ? Object.fromEntries(UNIDADES.map((u) => [u.id, situacaoProducaoMes(producao.valor!.filter((l) => l.unidadeId === u.id), mesRef, u.id, hoje)]))
-    : {};
-  const incompletas = UNIDADES.filter((u) => situacaoProd[u.id] && !situacaoProd[u.id]!.completa);
+  const situacaoProd: Partial<Record<UnidadeId, SituacaoProducaoMes>> =
+    comProducao && producao.valor
+      ? Object.fromEntries(UNIDADES.map((u) => [u.id, situacaoProducaoMes(producao.valor!.filter((l) => l.unidadeId === u.id), mesRef, u.id, hoje)]))
+      : {};
 
   // O motor lê daqui as células de cada Cia: publica de novo quando a configuração muda.
   useEffect(() => {
     publicarConfig(db).catch(() => setAviso('Não foi possível publicar a configuração para o motor. Abra a aba de novo.'));
   }, []);
 
-  const docs = documentosDoMes(mesRef);
   const dias = [...new Set(docs.map((d) => d.diaUtil))].sort((a, b) => a - b);
 
   async function arquivar(d: DocumentoMensal) {
@@ -74,35 +81,12 @@ export function DocumentosMensais() {
           <input type="month" value={mesRef} onChange={(e) => e.target.value && setMesRef(e.target.value)} />
         </Campo>
       </div>
+      <p className="item-info">
+        {inicio
+          ? `🔗 Pré-preenchimento pela produção dos pelotões: ligado a partir dos dados de ${rotuloMes(inicio)}.`
+          : 'Pré-preenchimento pela produção dos pelotões: desligado. As Cias preenchem todos os documentos à mão.'}
+      </p>
       <Mensagem tipo="aviso">{aviso}</Mensagem>
-      {producao.erro && (
-        <p className="mensagem erro" role="alert">
-          {producao.erro}
-        </p>
-      )}
-      {incompletas.length > 0 && (
-        <div className="mensagem erro" role="alert" aria-label="Produção incompleta">
-          <p>
-            <strong>Produção dos pelotões de {rotuloMes(mesRef)} incompleta.</strong> Os documentos com 🔗 dessas Cias não vêm pré-preenchidos: a Cia
-            completa a produção ou preenche à mão antes de enviar.
-          </p>
-          <ul>
-            {incompletas.map((u) => {
-              const sp = situacaoProd[u.id]!;
-              return (
-                <li key={u.id}>
-                  <strong>{SIGLA[u.id]}</strong>:{' '}
-                  {sp.turnosFaltando
-                    ? `${sp.turnosFaltando} turno(s) sem lançamento — ${sp.pendencias
-                        .map((x) => `${formatarData(x.data).slice(0, 5)} ${[x.faltaDia && 'dia', x.faltaNoite && 'noite'].filter(Boolean).join('/')}`)
-                        .join(', ')}`
-                    : 'o mês ainda não terminou'}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
       {envios.erro && (
         <p className="mensagem erro" role="alert">
           {envios.erro}
@@ -125,6 +109,7 @@ export function DocumentosMensais() {
                     envios={(envios.valor ?? []).filter((e) => e.docId === d.id)}
                     estado={estados.valor?.[d.id]}
                     situacaoProd={situacaoProd}
+                    integrado={integracaoAtiva(d.id, mesRef, inicio)}
                     aoArquivar={() => arquivar(d)}
                   />
                 </li>
@@ -142,6 +127,7 @@ function CartaoDocumento(p: {
   envios: EnvioMensal[];
   estado?: EstadoDocumento;
   situacaoProd: Partial<Record<UnidadeId, SituacaoProducaoMes>>;
+  integrado: boolean;
   aoArquivar: () => void;
 }) {
   const d = p.documento;
@@ -157,8 +143,12 @@ function CartaoDocumento(p: {
   const feito = comCias ? cias.length > 0 && prontas === cias.length : !!p.estado?.feitos?.[p.mesRef];
   const atrasado = !feito && hojeISO() > prazo;
   const erros = p.envios.filter((e) => e.erro && !e.gravado);
-  const integrado = temIntegracao(d.id);
-  const semProducao = (u: UnidadeId) => integrado && p.situacaoProd[u] !== undefined && !p.situacaoProd[u]!.completa;
+  const integrado = p.integrado;
+  // Cias ainda sem envio e sem produção completa: o documento delas não veio pré-preenchido.
+  const semProducao = situacoes
+    .filter(({ u, s }) => integrado && s !== 'gravado' && p.situacaoProd[u] !== undefined && !p.situacaoProd[u]!.completa)
+    .map(({ u }) => SIGLA[u]);
+  const faltam = situacoes.filter((x) => x.s !== 'gravado').map(({ u }) => SIGLA[u]);
   const nomeCampo = (id: string) => d.campos?.find((c) => c.id === id)?.rotulo ?? id;
   const alterados = p.envios
     .map((e) => ({ e, campos: divergencias(e.daProducao, e.valores) }))
@@ -177,8 +167,8 @@ function CartaoDocumento(p: {
       {comCias ? (
         <ul className="chips-cias" aria-label={`Envios — ${d.nome}`}>
           {situacoes.map(({ u, s }) => (
-            <li key={u} className={`chip-cia chip-${s}`} title={semProducao(u) && s !== 'gravado' ? 'produção incompleta' : s}>
-              {semProducao(u) && s !== 'gravado' ? '⚠️' : ICONE[s]} {SIGLA[u]}
+            <li key={u} className={`chip-cia chip-${s}`} title={s}>
+              {ICONE[s]} {SIGLA[u]}
             </li>
           ))}
         </ul>
@@ -188,7 +178,12 @@ function CartaoDocumento(p: {
           {rotuloMes(p.mesRef)}
         </label>
       )}
-      {integrado && <p className="item-info">🔗 Pré-preenchido com a produção dos pelotões; a Cia confere e envia.</p>}
+      {integrado && (
+        <p className="item-info">
+          🔗 Pré-preenchido com a produção dos pelotões; a Cia confere e envia.
+          {semProducao.length > 0 && ` Sem produção completa (preenchem à mão): ${semProducao.join(', ')}.`}
+        </p>
+      )}
       {alterados.map(({ e, campos }) => (
         <p key={e.id} className="mensagem atencao">
           {SIGLA[e.unidadeId]} corrigiu o que veio pré-preenchido:{' '}
@@ -221,6 +216,12 @@ function CartaoDocumento(p: {
             Guardar a cópia de {rotuloMes(p.mesRef)} na pasta de arquivo
             {zera ? ' e zerar a planilha para o próximo mês' : ''}?
           </p>
+          {comCias && faltam.length > 0 && (
+            <p className="mensagem atencao">
+              ⚠️ Ainda não enviaram: {faltam.join(', ')}. Depois de arquivar, essas Cias não conseguem mais enviar {rotuloMes(p.mesRef)}.
+            </p>
+          )}
+          {!comCias && !feito && <p className="mensagem atencao">⚠️ Ainda não está marcado como feito em {rotuloMes(p.mesRef)}.</p>}
           <div className="acoes-linha">
             <button className="botao secundario" type="button" onClick={() => setConfirmando(false)}>
               Cancelar
