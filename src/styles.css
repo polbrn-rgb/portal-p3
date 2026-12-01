@@ -2597,12 +2597,6 @@ fieldset:has(> .erro-campo) > legend {
   margin-top: 8px;
 }
 
-/* Login: troca entre RE (individual) e a conta antiga da unidade */
-.troca-login {
-  text-align: center;
-  margin: 12px 0 0;
-}
-
 /* CFP: abas CFP / Sala de Operações */
 .abas-cfp-sala {
   display: flex;
