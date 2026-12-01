@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { beforeEach, describe, expect, test } from 'vitest';
+import { codigoDoMotor } from '../appsScript';
 
 // Carrega Logica.gs + Motor.gs como estão e troca os serviços do Google e as etapas por versões de teste.
 type Ctx = Record<string, unknown> & {
@@ -41,7 +42,7 @@ function montar(agora = { valor: Date.parse('2026-11-21T12:00:00Z') }) {
     Utilities: { formatDate: (d: Date) => d.toISOString().slice(0, 13).replace(/\D/g, '') },
     ContentService: { createTextOutput: (t: string) => t },
   });
-  runInNewContext(readFileSync('apps-script/Logica.gs', 'utf8') + '\n' + readFileSync('apps-script/Motor.gs', 'utf8'), ctx);
+  runInNewContext(codigoDoMotor(), ctx);
   const etapas = [
     'importarEmails_', 'processarPlanilhas_', 'gravarResultados_', 'sincronizarAgendaCfp_', 'sincronizarControleOperacoes_',
     'processarEap_', 'processarRelatorios_', 'processarDocsMensais_', 'processarIcc_', 'levarEfetivoManual_', 'processarEmails_', 'processarQap_',

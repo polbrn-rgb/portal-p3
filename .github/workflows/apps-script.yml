@@ -1,5 +1,5 @@
 # Publica o motor (Apps Script) sozinho a cada merge na main que mexer em apps-script/:
-# envia Motor.gs, Logica.gs e appsscript.json para o projeto e atualiza a implantação do app da Web
+# envia todos os .gs (Motor.gs, Logica.gs e um arquivo por assunto) e o appsscript.json para o projeto e atualiza a implantação do app da Web
 # (a mesma URL que o portal usa). Substitui o copiar-e-colar no editor.
 #
 # Precisa de dois segredos no GitHub (Settings → Secrets and variables → Actions):
@@ -47,7 +47,7 @@ jobs:
       - name: Conferir sintaxe e versões (Motor.gs e Logica.gs iguais)
         if: steps.segredos.outputs.ok == 'true'
         run: |
-          node -e "for (const f of ['Motor','Logica']) new Function(require('fs').readFileSync('apps-script/'+f+'.gs','utf8'))"
+          node -e "const fs=require('fs'); for (const f of fs.readdirSync('apps-script').filter(x=>x.endsWith('.gs'))) new Function(fs.readFileSync('apps-script/'+f,'utf8'))"
           m=$(grep -oP "var VERSAO_MOTOR = '\K[^']+" apps-script/Motor.gs)
           l=$(grep -oP "var VERSAO_LOGICA = '\K[^']+" apps-script/Logica.gs)
           [ "$m" = "$l" ] || { echo "::error::Versões diferentes: Motor $m, Logica $l"; exit 1; }

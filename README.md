@@ -306,8 +306,8 @@ O QAP diário do CPA/M-11 (planilha "QAP MODELO CPC CORRETA": uma aba por dia, `
   AIT rodoviário vai 0 (área urbana). Total de disparos de arma de fogo = revólver a metralhadora (sem elastômero e taser).
 - Banco: `producaoQap` (mesmo id do lançamento; fica num documento à parte porque o lançamento está perto do limite de
   1000 expressões das regras; gravado e apagado junto com ele) e `qapEnvios/{dia}`. Mapeamento das linhas em
-  `src/domain/qap.ts`. Depois de atualizar: `npm run deploy:regras`, publicar o site e colar de novo o **Motor.gs e o
-  Logica.gs** no Apps Script (Nova versão).
+  `src/domain/qap.ts`; motor em `apps-script/Qap.gs`. Depois de atualizar: `npm run deploy:regras` e publicar o site;
+  o Apps Script é publicado pelo GitHub no merge (veja `apps-script/LEIAME.md`).
 
 ## Backup
 

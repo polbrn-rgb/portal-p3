@@ -1,10 +1,10 @@
-import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, test } from 'vitest';
+import { codigoDoMotor } from '../appsScript';
 import { dividirEmPartes, lerQuantidadesIcc, prazoPadraoIcc, situacaoRespostaIcc, totalIcc, validarIcc, type RespostaIcc } from '../../src/domain/icc';
 
 const ctx: Record<string, unknown> = {};
-runInNewContext(readFileSync('apps-script/Logica.gs', 'utf8'), ctx);
+runInNewContext(codigoDoMotor(), ctx);
 const gs = ctx as unknown as { celulasIcc: (u: string, r: Record<string, number>) => Record<string, number>; ANCORAS_ICC: Record<string, string> };
 
 describe('ICC', () => {

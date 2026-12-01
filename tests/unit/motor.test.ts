@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, test } from 'vitest';
+import { codigoDoMotor } from '../appsScript';
 import { edicaoPrecisaAutomacao, precisaAutomacao } from '../../src/domain/automacao';
 import { demandaVazia, validarDemanda } from '../../src/domain/demanda';
 import { UNIDADES_RAC } from '../../src/domain/rac';
@@ -32,7 +33,7 @@ type Motor = {
   encaminhamentosOrfaos: (encs: { id: string; demandaId: string }[], status: Record<string, string>) => string[];
 };
 const ctx: Record<string, unknown> = {};
-runInNewContext(readFileSync('apps-script/Logica.gs', 'utf8'), ctx);
+runInNewContext(codigoDoMotor(), ctx);
 const motor = ctx as unknown as Motor;
 
 const base = { numero: 2150, saida: 'Operação Natal', observacao: 'Obs', destinos: ['1cia', 'ft'] };

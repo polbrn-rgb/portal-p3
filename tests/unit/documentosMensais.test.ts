@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, test } from 'vitest';
+import { codigoDoMotor } from '../appsScript';
 import {
   ciasDoDocumento,
   configParaMotor,
@@ -37,7 +37,7 @@ type Logica = {
   zerarDireto: (direto: unknown, mes: string) => { abas: string[]; limpar: string; mes: { aba: string; celula: string; valor: string } | null };
 };
 const ctx: Record<string, unknown> = {};
-runInNewContext(readFileSync('apps-script/Logica.gs', 'utf8'), ctx);
+runInNewContext(codigoDoMotor(), ctx);
 const gs = ctx as unknown as Logica;
 const doc = (id: string) => DOCUMENTOS.find((d) => d.id === id)!;
 

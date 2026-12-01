@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, test } from 'vitest';
+import { codigoDoMotor } from '../appsScript';
 import { extrasDoTalao, itensZerados, rotuloNatureza, validarTalao, type Itens, type Talao } from '../../src/domain/producao';
 import {
   avisosQap,
@@ -31,7 +32,7 @@ type Logica = {
   modeloQapConfere: (a8: unknown, a80: unknown) => boolean;
 };
 const ctx: Record<string, unknown> = {};
-runInNewContext(readFileSync('apps-script/Logica.gs', 'utf8'), ctx);
+runInNewContext(codigoDoMotor(), ctx);
 const logica = ctx as unknown as Logica;
 
 const lanc = (unidadeId: string, pelotao: string, itens: Partial<Itens>, taloes: Talao[] = []) => ({
