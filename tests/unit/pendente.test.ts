@@ -3,6 +3,7 @@ import { demandaVazia, validarDemanda } from '../../src/domain/demanda';
 import {
   demandaDaPendente,
   detalheDaPendente,
+  quandoChegou,
   erroDoPdf,
   filtrarPendentes,
   montarPendenteManual,
@@ -184,5 +185,25 @@ describe('lista', () => {
     expect(detalheDaPendente(lista[1])).toBe('SEI nº 123');
     expect(detalheDaPendente(lista[2])).toBe('Ordem de: Cmt Btl');
     expect(detalheDaPendente(pendente({}))).toBe('');
+  });
+});
+
+describe('data e hora da pendente', () => {
+  test('e-mail: data e hora da chegada no horário de São Paulo', () => {
+    expect(quandoChegou({ tipo: 'email', dataEntrada: '2026-03-10', recebidoEm: '2026-03-10T17:42:00.000Z' })).toBe('10/03/2026 às 14:42');
+    // 01:30 UTC do dia 11 ainda é dia 10 em São Paulo.
+    expect(quandoChegou({ tipo: 'email', dataEntrada: '2026-03-10', recebidoEm: '2026-03-11T01:30:00.000Z' })).toBe('10/03/2026 às 22:30');
+  });
+
+  test('SEI / Ordem Verbal: hora do cadastro; se a data de entrada é outro dia, diz quando foi cadastrada', () => {
+    expect(quandoChegou({ tipo: 'sei', dataEntrada: '2026-03-10', recebidoEm: '2026-03-10T12:05:00.000Z' })).toBe('10/03/2026 às 09:05');
+    expect(quandoChegou({ tipo: 'ordem_verbal', dataEntrada: '2026-03-08', recebidoEm: '2026-03-10T12:05:00.000Z' })).toBe(
+      '08/03/2026 · cadastrada em 10/03/2026 às 09:05',
+    );
+  });
+
+  test('sem hora válida (registro antigo): só a data', () => {
+    expect(quandoChegou({ tipo: 'sei', dataEntrada: '2026-03-10', recebidoEm: '' })).toBe('10/03/2026');
+    expect(quandoChegou({ tipo: 'sei', dataEntrada: '2026-03-10', recebidoEm: 'x' })).toBe('10/03/2026');
   });
 });

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { descartarPendente, voltarParaPendentes } from '../../data/pendentes';
-import { formatarData } from '../../domain/datas';
-import { detalheDaPendente, filtrarPendentes, ORIGEM_DO_TIPO, type Pendente } from '../../domain/pendente';
+import { detalheDaPendente, filtrarPendentes, ORIGEM_DO_TIPO, quandoChegou, type Pendente } from '../../domain/pendente';
 import { db } from '../../lib/firebase';
 import { cutucarMotor, URL_MOTOR } from '../../lib/motor';
 import type { AoVivo } from '../../lib/useAoVivo';
@@ -165,7 +164,7 @@ function CartaoPendente({ pendente: p, aoDescartar }: { pendente: Pendente; aoDe
     <article className={`item-pendente borda-tipo-${p.tipo}`} aria-label={p.assunto}>
       <span className="item-topo">
         <span className={`selo selo-tipo-${p.tipo}`}>{ORIGEM_DO_TIPO[p.tipo]}</span>
-        <span className="pendente-data">{formatarData(p.dataEntrada)}</span>
+        <span className="pendente-data">{quandoChegou(p)}</span>
       </span>
       <h3 className="pendente-assunto">{p.assunto}</h3>
       {detalhe && <p className="pendente-detalhe">{detalhe}</p>}

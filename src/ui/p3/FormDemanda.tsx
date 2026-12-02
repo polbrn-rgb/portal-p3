@@ -9,7 +9,7 @@ import {
 } from '../../data/demandas';
 import { obterPendente } from '../../data/pendentes';
 import { edicaoPrecisaAutomacao, precisaAutomacao } from '../../domain/automacao';
-import { formatarData, hojeISO } from '../../domain/datas';
+import { hojeISO } from '../../domain/datas';
 import {
   dadosDe,
   demandaVazia,
@@ -24,7 +24,7 @@ import {
 } from '../../domain/demanda';
 import { RESPOSTAS, URL_PLANILHA_EVENTO } from '../../domain/listas';
 import { opcoesDoCampo } from '../../domain/listasConfig';
-import { demandaDaPendente, detalheDaPendente, ORIGEM_DO_TIPO, type Pendente } from '../../domain/pendente';
+import { demandaDaPendente, detalheDaPendente, ORIGEM_DO_TIPO, quandoChegou, type Pendente } from '../../domain/pendente';
 import { ROTULO_SITUACAO, situacaoDaDemanda } from '../../domain/situacao';
 import { ORDEM_DESTINOS, siglaDoDestino, UNIDADES, type DestinoId } from '../../domain/unidades';
 import { db } from '../../lib/firebase';
@@ -75,7 +75,7 @@ function OrigemPendente({ pendente: p }: { pendente: Pendente }) {
     <section className="cartao grupo origem-pendente" aria-label="Pendente de origem">
       <span className="item-topo">
         <span className={`selo selo-tipo-${p.tipo}`}>{ORIGEM_DO_TIPO[p.tipo]}</span>
-        <span className="pendente-data">{formatarData(p.dataEntrada)}</span>
+        <span className="pendente-data">{quandoChegou(p)}</span>
       </span>
       <strong className="pendente-assunto">{p.assunto}</strong>
       {detalhe && <span className="pendente-detalhe">{detalhe}</span>}
