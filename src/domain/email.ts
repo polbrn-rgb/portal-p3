@@ -190,13 +190,14 @@ export function montarHtmlEmail(c: ConteudoEmail, img: { chefe: string; transmis
       : '';
   return [
     `<div style="${fonte}line-height:1.4;max-width:640px;">`,
-    p('text-align:center;font-weight:bold;', 'SECRETARIA DA SEGURANÇA PÚBLICA'),
-    p('text-align:center;font-weight:bold;margin-bottom:16px;', 'POLÍCIA MILITAR DO ESTADO DE SÃO PAULO'),
-    p('text-align:right;margin-bottom:16px;', `São Paulo, ${esc(dataPorExtenso(c.data))}.`),
-    p('font-weight:bold;margin-bottom:12px;', `${esc(c.titulo ?? 'MENSAGEM ELETRÔNICA')} Nº ${esc(c.numeroMensagem)}`),
-    p('', `Do ${esc((c.de ?? DE_PADRAO).replace(/^Do\s+/i, ''))}`),
-    p('', esc(c.ao)),
-    p('margin-bottom:16px;', `Assunto: ${esc(c.assunto)}`),
+    // Cabeçalho padrão da P/3: tudo à esquerda, uma linha embaixo da outra, sem negrito.
+    p('text-align:left;', 'SECRETARIA DA SEGURANÇA PÚBLICA'),
+    p('text-align:left;', 'POLÍCIA MILITAR DO ESTADO DE SÃO PAULO'),
+    p('text-align:left;', `São Paulo, ${esc(dataPorExtenso(c.data))}.`),
+    p('text-align:left;', `${esc(c.titulo ?? 'MENSAGEM ELETRÔNICA')} Nº ${esc(c.numeroMensagem)}`),
+    p('text-align:left;', `Do ${esc((c.de ?? DE_PADRAO).replace(/^Do\s+/i, ''))}`),
+    p('text-align:left;', esc(c.ao)),
+    p('text-align:left;margin-bottom:16px;', `Assunto: ${esc(c.assunto)}`),
     paragrafos,
     `<div style="margin:24px 0 16px 48px;font-size:12px;">`,
     p('font-weight:bold;', 'SOLICITAÇÃO DE CONFIRMAÇÃO DE RECEBIMENTO (NOME e RE)'),
