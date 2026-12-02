@@ -23,6 +23,7 @@ import { useHash } from '../../lib/navegacao';
 import { useAoVivo } from '../../lib/useAoVivo';
 import { BaixarPdf } from '../BaixarPdf';
 import { MenuLateral } from '../MenuLateral';
+import { PlanilhasCompartilhadas } from '../PlanilhasCompartilhadas';
 import { observarEnviosDaUnidade } from '../../data/documentosMensais';
 import { DOCUMENTOS, mesReferencia, prazoDoDocumento, type EnvioMensal } from '../../domain/documentosMensais';
 import { ConfirmarDocumentoDireto, contarPendentesDocs, documentosDaUnidade, FormDocumentoCia, ListaDocumentosCia } from './DocumentosCia';
@@ -49,10 +50,11 @@ const SECOES: { id: AbaUnidade; rotulo: string }[] = [
   { id: 'finalizadas', rotulo: 'Finalizadas' },
 ];
 
-type AbaCia = 'demandas' | 'documentos' | 'aperfeicoamento' | 'rac' | 'agenda' | 'numerador' | 'cgp' | 'sala';
+type AbaCia = 'demandas' | 'documentos' | 'aperfeicoamento' | 'rac' | 'agenda' | 'numerador' | 'cgp' | 'sala' | 'planilhas';
 
 function abaDaRota(hash: string): AbaCia | undefined {
   if (hash === '#/agenda') return 'agenda';
+  if (hash === '#/planilhas') return 'planilhas';
   if (hash === '#/numerador' || hash.startsWith('#/numerador/')) return 'numerador';
   if (hash === '#/cgp' || hash.startsWith('#/cgp/')) return 'cgp';
   if (hash === '#/sala' || hash.startsWith('#/sala/')) return 'sala';
@@ -170,6 +172,7 @@ export function PainelUnidade({ unidade, sigla }: { unidade: UnidadeId; sigla: s
     rotulo: 'Numerador',
     contador: (numerador.valor ?? []).filter((d) => d.status === 'em_aberto' && !!d.prazo && d.prazo < hoje).length,
   });
+  itens.push({ id: 'planilhas', href: '#/planilhas', rotulo: 'Planilhas Compartilhadas', contador: 0 });
   itens.push({ id: 'agenda', href: '#/agenda', rotulo: 'Agenda', contador: 0 });
   itens.push({ id: 'cgp', href: '#/cgp', rotulo: 'CGP', contador: 0 });
   itens.push({ id: 'sala', href: '#/sala', rotulo: 'Sala de Operações', contador: 0 });
@@ -182,6 +185,7 @@ export function PainelUnidade({ unidade, sigla }: { unidade: UnidadeId; sigla: s
   );
 
   function conteudo(): ReactNode {
+    if (ativa === 'planilhas') return <PlanilhasCompartilhadas perfil={{ tipo: 'cia', unidade, sigla }} />;
     if (ativa === 'agenda') return <Agenda rota={hash} dono={unidade} prazos={prazos} />;
     if (ativa === 'sala') return <SalaDaCia unidade={unidade} sigla={sigla} hash={hash} />;
     if (ativa === 'cgp')

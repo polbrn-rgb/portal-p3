@@ -924,6 +924,60 @@ service cloud.firestore {
       allow read: if ehP3() || ehPerfil('cfp');
     }
 
+    // Planilhas Compartilhadas: nome + link de uma planilha do Google (o link não aparece na tela). Dono: 'p3' ou a Cia.
+    // destinos: Cias/FT ('1cia'...'ft'), Sala do batalhão ('sala') e Salas das Cias ('sala-1cia'...'sala-ft').
+    // A P/3 compartilha com quem quiser; a Cia só põe ou tira a Sala dela, nas dela e nas que a P/3 mandou para ela.
+    function unidadeDoLogin() {
+      return request.auth.token.get('unidade', '');
+    }
+
+    function vePlanilha(p) {
+      return ehP3()
+        || ehDaCia(p.dono)
+        || (ehPerfil('unidade') && unidadeDoLogin() in p.destinos)
+        || (ehSalaDoBatalhao() && 'sala' in p.destinos)
+        || (ehPerfil('salaCia') && ('sala-' + unidadeDoLogin()) in p.destinos);
+    }
+
+    function planilhaValida(p) {
+      return p.keys().hasOnly(['nome', 'url', 'dono', 'destinos', 'criadoPor', 'criadoEm', 'atualizadoEm'])
+        && p.nome is string && p.nome.size() > 0 && p.nome.size() <= 120
+        && p.url is string && p.url.size() <= 300
+        && p.url.matches('^https://(docs[.]google[.]com/spreadsheets|drive[.]google[.]com/file)/d/[A-Za-z0-9_-]+[^ ]*$')
+        && p.destinos is list && p.destinos.size() <= 20
+        && p.criadoPor is string && p.criadoPor.size() <= 120
+        && p.atualizadoEm == request.time;
+    }
+
+    function destinosDaP3(d) {
+      return d.toSet().hasOnly(['1cia', '2cia', '3cia', '4cia', '5cia', '6cia', 'ft', 'sala',
+        'sala-1cia', 'sala-2cia', 'sala-3cia', 'sala-4cia', 'sala-5cia', 'sala-6cia', 'sala-ft']);
+    }
+
+    // A Cia mostra (ou deixa de mostrar) à Sala dela uma planilha que a P/3 compartilhou com ela.
+    function repasseDaCia() {
+      let sala = 'sala-' + unidadeDoLogin();
+      let antes = resource.data.destinos.toSet();
+      let depois = request.resource.data.destinos.toSet();
+      return ehPerfil('unidade') && resource.data.dono == 'p3' && unidadeDoLogin() in resource.data.destinos
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['destinos', 'atualizadoEm'])
+        && depois.difference(antes).hasOnly([sala]) && antes.difference(depois).hasOnly([sala]);
+    }
+
+    match /planilhasCompartilhadas/{id} {
+      allow read: if vePlanilha(resource.data);
+      allow create: if planilhaValida(request.resource.data) && request.resource.data.criadoEm == request.time
+        && ((ehP3() && request.resource.data.dono == 'p3' && destinosDaP3(request.resource.data.destinos))
+          || (ehDaCia(request.resource.data.dono)
+            && request.resource.data.destinos.toSet().hasOnly(['sala-' + request.resource.data.dono])));
+      allow update: if planilhaValida(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome', 'url', 'destinos', 'atualizadoEm'])
+        && ((ehP3() && resource.data.dono == 'p3' && destinosDaP3(request.resource.data.destinos))
+          || (ehDaCia(resource.data.dono) && request.resource.data.destinos.toSet().hasOnly(['sala-' + resource.data.dono]))
+          || repasseDaCia());
+      allow delete: if (ehP3() && resource.data.dono == 'p3') || ehDaCia(resource.data.dono);
+    }
+
     match /caixaEntrada/{itemId} {
       allow read, write: if ehP3();
     }

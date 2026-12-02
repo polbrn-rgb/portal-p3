@@ -35,6 +35,7 @@ const PainelBatalhao = sobDemanda(() => import('./PainelBatalhao'), 'PainelBatal
 const PainelEstatistico = sobDemanda(() => import('./PainelEstatistico'), 'PainelEstatistico');
 const TdsP3 = sobDemanda(() => import('./TdsP3'), 'TdsP3');
 const FotosCias = sobDemanda(() => import('./FotosCias'), 'FotosCias');
+const PlanilhasCompartilhadas = sobDemanda(() => import('../PlanilhasCompartilhadas'), 'PlanilhasCompartilhadas');
 const MissoesCfp = sobDemanda(() => import('../setores/PainelCfp'), 'MissoesCfp');
 
 const FILTROS_VALIDOS = ['atrasado', 'vence_hoje', 'em_aberto'];
@@ -137,6 +138,7 @@ function abaDaRota(hash: string): AbaP3 {
   if (hash.startsWith('#/cfp')) return 'cfp';
   if (hash === '#/sala') return 'sala';
   if (hash === '#/fotos') return 'fotos';
+  if (hash === '#/planilhas') return 'planilhas';
   if (hash.startsWith('#/aperfeicoamento')) return 'aperfeicoamento';
   if (hash.startsWith('#/agenda')) return 'agenda';
   return 'numerador';
@@ -172,6 +174,7 @@ function ConteudoP3({
   if (hash.startsWith('#/agenda')) return <Agenda rota={hash} />;
   if (hash === '#/sala') return <Recados setor="sala" podeEnviar />;
   if (hash === '#/fotos') return <FotosCias />;
+  if (hash === '#/planilhas') return <PlanilhasCompartilhadas perfil={{ tipo: 'p3' }} />;
   if (hash === '#/pendentes') return <ListaPendentes pendentes={pendentes} />;
   const deOperacoes = OPERACOES.find((a) => a.hash === hash);
   if (deOperacoes) {

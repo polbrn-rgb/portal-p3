@@ -55,6 +55,7 @@ import { useAoVivo } from '../../lib/useAoVivo';
 import { baixarXlsx } from '../../lib/xlsx';
 import { Campo } from '../Campo';
 import { Mensagem } from '../Mensagem';
+import { PlanilhasCompartilhadas } from '../PlanilhasCompartilhadas';
 
 // Aba "Sala de Operações" da Cia/FT: cada pelotão lança, no fim do turno, a produção do dia (e os flagrantes: talão e BOPC),
 // e o resumo do mês mostra os totais por pelotão e os turnos que ficaram sem lançamento.
@@ -78,26 +79,38 @@ export function PaginaSalaCia({ unidade, sigla }: { unidade: UnidadeId; sigla: s
   return (
     <section aria-label={sigla}>
       <h2 className="titulo-sala-cia">{sigla}</h2>
-      <SalaDaCia unidade={unidade} sigla={UNIDADES.find((u) => u.id === unidade)?.sigla ?? sigla} hash={hash} autor={sigla} />
+      <SalaDaCia unidade={unidade} sigla={UNIDADES.find((u) => u.id === unidade)?.sigla ?? sigla} hash={hash} autor={sigla} comPlanilhas />
     </section>
   );
 }
 
-/** autor: o que vai em "Lançado por" quando o login não é individual (padrão: a sigla da Cia). */
-export function SalaDaCia({ unidade, sigla, hash, autor }: { unidade: UnidadeId; sigla: string; hash: string; autor?: string }) {
+/**
+ * autor: o que vai em "Lançado por" quando o login não é individual (padrão: a sigla da Cia).
+ * comPlanilhas: login da Sala de Operações da Cia, que também vê as Planilhas Compartilhadas com ela.
+ */
+export function SalaDaCia(p: { unidade: UnidadeId; sigla: string; hash: string; autor?: string; comPlanilhas?: boolean }) {
+  const { unidade, sigla, hash, autor } = p;
   const resumo = hash.startsWith('#/sala/mes');
+  const planilhas = p.comPlanilhas && hash === '#/sala/planilhas';
   const rota = lerRota(hash);
   return (
     <>
       <nav className="abas abas-p3 subabas" aria-label="Sala de Operações">
-        <a href="#/sala" aria-current={resumo ? undefined : 'page'}>
+        <a href="#/sala" aria-current={resumo || planilhas ? undefined : 'page'}>
           Lançar produção
         </a>
         <a href="#/sala/mes" aria-current={resumo ? 'page' : undefined}>
           Resumo do mês
         </a>
+        {p.comPlanilhas && (
+          <a href="#/sala/planilhas" aria-current={planilhas ? 'page' : undefined}>
+            Planilhas Compartilhadas
+          </a>
+        )}
       </nav>
-      {resumo ? (
+      {planilhas ? (
+        <PlanilhasCompartilhadas perfil={{ tipo: 'salaCia', unidade }} />
+      ) : resumo ? (
         <ResumoDoMes unidade={unidade} sigla={sigla} />
       ) : (
         <LancarProducao key={`${rota.data ?? ''}_${rota.pelotao ?? ''}`} unidade={unidade} sigla={sigla} autor={autor} dataInicial={rota.data} pelotaoInicial={rota.pelotao} />
