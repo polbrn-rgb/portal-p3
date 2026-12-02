@@ -1,4 +1,4 @@
-import { ehDataISO } from './datas';
+import { ehDataISO, formatarData } from './datas';
 import type { DadosDemanda } from './demanda';
 import { TAMANHO_MAXIMO_PDF, type ArquivoRef } from './icc';
 import type { Origem } from './listas';
@@ -153,4 +153,21 @@ export function filtrarPendentes<T extends Pendente>(lista: T[], texto: string):
       .filter(Boolean)
       .some((c) => String(c).toLowerCase().includes(busca)),
   );
+}
+
+const FUSO = 'America/Sao_Paulo';
+
+/**
+ * Data e hora que aparecem na pendente. A hora é a gravada sozinha pelo sistema: a da chegada do e-mail
+ * ou a do cadastro (SEI / Ordem Verbal), no horário de São Paulo. Se a data de entrada digitada for outro dia,
+ * mostra quando foi cadastrada. Sem hora válida (registro antigo), só a data.
+ */
+export function quandoChegou(p: Pick<Pendente, 'tipo' | 'dataEntrada' | 'recebidoEm'>): string {
+  const data = formatarData(p.dataEntrada);
+  const quando = new Date(p.recebidoEm);
+  if (!p.recebidoEm || Number.isNaN(quando.getTime())) return data;
+  const hora = new Intl.DateTimeFormat('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit', hour12: false }).format(quando);
+  const dia = new Intl.DateTimeFormat('en-CA', { timeZone: FUSO, year: 'numeric', month: '2-digit', day: '2-digit' }).format(quando);
+  if (dia === p.dataEntrada) return `${data} às ${hora}`;
+  return `${data} · ${p.tipo === 'email' ? 'chegou' : 'cadastrada'} em ${formatarData(dia)} às ${hora}`;
 }

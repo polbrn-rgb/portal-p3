@@ -1,6 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { getApps, initializeApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
 import { entrar, irPara, sobraLateral } from './ajuda';
 import { SENHA_TESTE } from './dados';
+
+const admin = () => getFirestore(getApps()[0] ?? initializeApp({ projectId: 'demo-portal-p3' }));
 
 test('SEI lançado nas pendentes ganha destino e vai para o Numerador', async ({ page }, info) => {
   const assunto = `Escolta SEI ${info.project.name} ${Date.now()}`;
@@ -16,6 +20,8 @@ test('SEI lançado nas pendentes ganha destino e vai para o Numerador', async ({
 
   const cartao = page.getByRole('article', { name: assunto });
   await expect(cartao).toContainText('SEI nº 006.00000099/2026-01');
+  // Data e a hora do cadastro (gravada sozinha).
+  await expect(cartao.locator('.pendente-data')).toHaveText(/^\d{2}\/\d{2}\/\d{4} às \d{2}:\d{2}$/);
   await cartao.getByText('Ver texto').click();
   await expect(cartao).toContainText('Detalhes do processo colado do SEI.');
 
@@ -88,4 +94,28 @@ test('Cia não vê a aba Demandas Pendentes', async ({ page }) => {
   await entrar(page, '3cia', SENHA_TESTE);
   await expect(page.getByRole('heading', { name: '3ª CIA' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Demandas Pendentes/ })).toHaveCount(0);
+});
+
+test('e-mail que chegou mostra a data e a hora da chegada (horário de São Paulo)', async ({ page }, info) => {
+  const assunto = `E-mail com hora ${info.project.name} ${Date.now()}`;
+  // 10/03/2026 17:42 UTC = 14:42 em São Paulo.
+  await admin().doc(`caixaEntrada/email_hora${info.project.name}${Date.now()}`).set({
+    tipo: 'email',
+    status: 'pendente',
+    dataEntrada: '2026-03-10',
+    recebidoEm: '2026-03-10T17:42:00.000Z',
+    assunto,
+    texto: 'Texto do e-mail.',
+    remetente: 'cpa@policiamilitar.sp.gov.br',
+    linkGmail: '',
+    anexos: [],
+  });
+  await entrar(page, 'p3', SENHA_TESTE);
+  await irPara(page, /Demandas Pendentes/);
+  const cartao = page.getByRole('article', { name: assunto });
+  await expect(cartao.locator('.pendente-data')).toHaveText('10/03/2026 às 14:42');
+  expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
+  // Também ao criar a demanda a partir dela.
+  await cartao.getByRole('link', { name: 'Criar demanda' }).click();
+  await expect(page.getByRole('region', { name: 'Pendente de origem' }).locator('.pendente-data')).toHaveText('10/03/2026 às 14:42');
 });
