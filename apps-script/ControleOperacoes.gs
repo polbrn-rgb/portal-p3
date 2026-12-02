@@ -29,12 +29,16 @@ function sincronizarControleOperacoes_(forcar) {
   var valores = aba.getDataRange().getValues();
   var props = PropertiesService.getScriptProperties();
   var resumo = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(valores), Utilities.Charset.UTF_8));
-  if (!forcar && resumo === props.getProperty('CONTROLE_OPERACOES_RESUMO')) return 0;
+  var linhas = linhasControleDaPlanilha(valores[0], valores.slice(1));
+  // Mesma planilha de antes: só pula se a operação mais recente dela ainda está no portal
+  // (depois do "Zerar portal" a coleção fica vazia e a planilha não muda, então precisa trazer tudo de novo).
+  if (!forcar && resumo === props.getProperty('CONTROLE_OPERACOES_RESUMO') &&
+      (!linhas.length || obterDoc_('controleOperacoes/' + linhas[0].id))) return 0;
 
   var existentes = {};
   listarTodos_('controleOperacoes', ['objetivo']).forEach(function (d) { existentes[d.id] = d.dados.objetivo || ''; });
   var novos = 0;
-  linhasControleDaPlanilha(valores[0], valores.slice(1)).forEach(function (l) {
+  linhas.forEach(function (l) {
     if (!(l.id in existentes)) {
       var id = l.id;
       delete l.id;
