@@ -118,3 +118,34 @@ export function assuntoDoEmail(tipo: string, numero: string, demanda: string): s
 export function numeroProvisorio(dataEntrada: string): string {
   return `${PREFIXO_DOCUMENTO}____/${NUMERO_SECAO}/${dataEntrada.slice(2, 4)}`;
 }
+
+const NUMERO_PROVISORIO = new RegExp(`${PREFIXO_DOCUMENTO}____/${NUMERO_SECAO}/\\d{2}`, 'g');
+
+/** Ao enviar: o "8BPMM-____/03/26" que o usuário viu no texto vira o nº de verdade. */
+export function trocarNumeroProvisorio(texto: string, numero: string): string {
+  return texto.replace(NUMERO_PROVISORIO, numero);
+}
+
+export type TextoEmail = { ao: string; corpo: string };
+
+/**
+ * O usuário vê o texto do modelo já pronto (sem {demanda}, {numero}…). Quando a demanda muda, o texto
+ * acompanha; o que a pessoa já editou à mão fica como ela deixou.
+ * fonte = texto do modelo (com as variáveis); preenchido = o que o portal pôs no campo da última vez.
+ */
+export function preencherDoModelo(
+  atual: TextoEmail,
+  fonte: TextoEmail | null,
+  preenchido: TextoEmail,
+  d: DadosModelo,
+): { texto: TextoEmail; preenchido: TextoEmail } {
+  if (!fonte) return { texto: atual, preenchido };
+  const novo = { ao: aplicarModelo(fonte.ao, d), corpo: aplicarModelo(fonte.corpo, d) };
+  return {
+    texto: {
+      ao: atual.ao === preenchido.ao ? novo.ao : atual.ao,
+      corpo: atual.corpo === preenchido.corpo ? novo.corpo : atual.corpo,
+    },
+    preenchido: novo,
+  };
+}
