@@ -119,7 +119,8 @@ rode **sincronizarEfetivo** uma vez depois de colar esta versão.
 - **Controle de Operações:** a cada rodada o motor confere a aba **Operações** da planilha do numerador
   (`PLANILHA_OPERACOES`). Quando ela muda, as linhas novas (Operação, OPM, Ordem, Origem, Início, Término,
   coluna H e **Objetivo**) entram no portal. Ele nunca apaga nem muda o que a P/3 editou no portal: só cria o que
-  falta e preenche o Objetivo quando ele ainda está vazio no portal. Para trazer tudo na hora, rode
+  falta e preenche o Objetivo quando ele ainda está vazio no portal. Depois do **Zerar portal** ele percebe que a
+  operação mais recente da planilha sumiu do portal e traz tudo de novo sozinho. Para trazer tudo na hora, rode
   **sincronizarControleOperacoes**.
 - **Relatório:** o botão **Gerar relatório** do portal faz um pedido; o motor gera o Word a partir do modelo
   (`RELATORIO_MODELO`), com as operações do mês (e o Objetivo de cada uma) e as tabelas da planilha de indicadores
