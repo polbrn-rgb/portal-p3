@@ -133,3 +133,29 @@ describe('assinaturas', () => {
     });
   });
 });
+
+describe('cabeçalho padrão (todos os e-mails do portal)', () => {
+  test('tudo à esquerda, em sequência, sem centralizar, sem negrito', () => {
+    const html = montarHtmlEmail(
+      { data: '2026-11-13', numeroMensagem: '8BPMM-2101/03/26', ao: 'Ao Sr. Secretário de Esportes', assunto: 'Inscrições Corridas', corpo: 'Texto.' },
+      { chefe: '', transmissor: '' },
+    );
+    const cabecalho = html.slice(0, html.indexOf('Texto.'));
+    expect(cabecalho).not.toContain('text-align:center');
+    expect(cabecalho).not.toContain('text-align:right');
+    expect(cabecalho).not.toContain('font-weight:bold');
+    const linhas = [
+      'SECRETARIA DA SEGURANÇA PÚBLICA',
+      'POLÍCIA MILITAR DO ESTADO DE SÃO PAULO',
+      'São Paulo, 13 de novembro de 2026.',
+      'MENSAGEM ELETRÔNICA Nº 8BPMM-2101/03/26',
+      'Do Ch Seç Op do 8º BPM/M',
+      'Ao Sr. Secretário de Esportes',
+      'Assunto: Inscrições Corridas',
+    ];
+    const posicoes = linhas.map((l) => cabecalho.indexOf(`text-align:left;">${l}</p>`) + cabecalho.indexOf(`text-align:left;margin-bottom:16px;">${l}</p>`) + 1);
+    // Cada linha aparece, alinhada à esquerda, e na ordem.
+    posicoes.forEach((pos, i) => expect(pos, linhas[i]).toBeGreaterThan(0));
+    expect([...posicoes].sort((a, b) => a - b)).toEqual(posicoes);
+  });
+});
