@@ -48,6 +48,9 @@ test('demanda que chegou por e-mail: responde com o nº e o tipo de saída no ca
   await expect(compor.getByLabel(/^Para/)).toHaveValue('cpam11@policiamilitar.sp.gov.br');
   await expect(compor.getByLabel(/^Transmitido por/)).toHaveValue('Sd Priscila');
   await expect(compor.getByLabel('Modelo')).not.toHaveValue('');
+  // O usuário vê o texto como vai sair (com a demanda), sem {demanda} e afins.
+  await expect(compor.getByLabel(/^Texto/)).toHaveValue(new RegExp(assunto));
+  await expect(compor.getByLabel(/^Texto/)).not.toHaveValue(/[{}]/);
   await compor.getByLabel(/^Ao/).fill('Ao Sr. Cmt CPA M-11');
   await compor.getByLabel(/^Texto/).fill('Em resposta sobre {demanda}, segue {tipo} {numero}.');
   await compor.getByText(/^Prévia/).click();
@@ -122,7 +125,7 @@ test('Administrador cria um modelo e ele aparece na caixa "Modelo" do Numerador'
   await expect(novo.getByText('Dê um nome ao modelo.')).toBeVisible();
   await novo.getByLabel(/^Nome do modelo/).fill(nome);
   await novo.getByLabel(/^Ao/).fill('Aos Srs. Cmts de Cia');
-  await novo.getByLabel(/^Texto do e-mail/).fill('Convoco para {demanda}.');
+  await novo.getByLabel(/^Texto do e-mail/).fill('Convoco para {demanda} ({tipo} {numero}).');
   await novo.getByRole('button', { name: 'Salvar modelo' }).click();
   await expect(page.getByRole('status')).toHaveText('Modelo salvo.');
   await expect(novo.getByText(nome)).toBeVisible();
@@ -135,9 +138,17 @@ test('Administrador cria um modelo e ele aparece na caixa "Modelo" do Numerador'
   const compor = page.getByRole('group', { name: 'Novo e-mail' });
   await compor.getByLabel('Modelo').selectOption({ label: nome });
   await expect(compor.getByLabel(/^Ao/)).toHaveValue('Aos Srs. Cmts de Cia');
-  await expect(compor.getByLabel(/^Texto/)).toHaveValue('Convoco para {demanda}.');
+  // Já vem pronto: a demanda e o tipo no lugar das variáveis; o nº (que só existe ao salvar) com ____.
+  await expect(compor.getByLabel(/^Texto/)).toHaveValue(/^Convoco para Reunião de comando \(OFÍCIO 8BPMM-____\/03\/\d{2}\)\.$/);
+  // Mudou a demanda: o texto acompanha.
+  await page.getByLabel('Demanda (resumo)').fill('Reunião de comandantes');
+  await expect(compor.getByLabel(/^Texto/)).toHaveValue(/^Convoco para Reunião de comandantes \(OFÍCIO/);
+  // Editou à mão: o texto fica como a pessoa deixou.
+  await compor.getByLabel(/^Texto/).fill('Texto meu.');
+  await page.getByLabel('Demanda (resumo)').fill('Reunião geral');
+  await expect(compor.getByLabel(/^Texto/)).toHaveValue('Texto meu.');
   await compor.getByText(/^Prévia/).click();
-  await expect(compor.locator('.previa-email-corpo')).toContainText('Convoco para Reunião de comando.');
+  await expect(compor.locator('.previa-email-corpo')).toContainText('Texto meu.');
 
   // Limpa: exclui o modelo criado.
   await irPara(page, /Administrador/);

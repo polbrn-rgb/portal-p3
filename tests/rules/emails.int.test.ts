@@ -157,6 +157,20 @@ describe('E-mail pelo Numerador', () => {
     expect(await ultimosEnderecos(p3, 'eap')).toBeNull();
   });
 
+  test('texto já pronto (como o usuário viu): o nº provisório vira o nº da demanda', async () => {
+    const d = await demanda();
+    await enviarEmailDemanda(p3, {
+      demanda: d,
+      modo: 'novo',
+      email: email({ ao: 'Ao Sr. Cmt (8BPMM-____/03/26)', corpo: 'Ref. Policiamento do evento X, OFÍCIO 8BPMM-____/03/26.' }),
+      imagens,
+    });
+    const [e] = (await getDocs(collection(p3, 'emails'))).docs.map((x) => x.data());
+    expect(e.html).toContain('Ref. Policiamento do evento X, OFÍCIO 8BPMM-2219/03/26.');
+    expect(e.html).toContain('Ao Sr. Cmt (8BPMM-2219/03/26)');
+    expect(e.html).not.toContain('____');
+  });
+
   test('MSG ELETRÔNICA mantém o cabeçalho "MENSAGEM ELETRÔNICA"', async () => {
     const d = await demanda({ tipoSaida: 'MSG ELETRÔNICA' });
     await enviarEmailDemanda(p3, { demanda: d, modo: 'novo', email: email(), imagens });

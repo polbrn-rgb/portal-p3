@@ -9,6 +9,8 @@ import {
   modelosDoModo,
   modelosPadrao,
   numeroProvisorio,
+  preencherDoModelo,
+  trocarNumeroProvisorio,
   validarModelo,
 } from '../../src/domain/modeloEmail';
 
@@ -87,5 +89,37 @@ describe('e-mail que chegou', () => {
     expect(enderecoDoRemetente('cpam11@policiamilitar.sp.gov.br')).toBe('cpam11@policiamilitar.sp.gov.br');
     expect(enderecoDoRemetente('Fulano de Tal')).toBe('');
     expect(enderecoDoRemetente(undefined)).toBe('');
+  });
+});
+
+describe('texto pronto para o usuário (sem {demanda}, {numero}…)', () => {
+  const fonte = { ao: 'Ao Sr. Cmt', corpo: 'Ref. {demanda} ({tipo} {numero}).' };
+  const dados = (demanda: string) => ({ demanda, numero: '8BPMM-____/03/26', tipo: 'OFÍCIO', origem: '' });
+  const vazio = { ao: '', corpo: '' };
+
+  test('abre com o texto do modelo já preenchido', () => {
+    const r = preencherDoModelo(vazio, fonte, vazio, dados('Evento X'));
+    expect(r.texto).toEqual({ ao: 'Ao Sr. Cmt', corpo: 'Ref. Evento X (OFÍCIO 8BPMM-____/03/26).' });
+    expect(r.texto.corpo).not.toContain('{');
+  });
+
+  test('a demanda muda: o texto acompanha; o que foi editado à mão fica', () => {
+    const a = preencherDoModelo(vazio, fonte, vazio, dados('Evento X'));
+    const b = preencherDoModelo(a.texto, fonte, a.preenchido, dados('Evento Y'));
+    expect(b.texto.corpo).toBe('Ref. Evento Y (OFÍCIO 8BPMM-____/03/26).');
+    const editado = { ...b.texto, corpo: 'Escrevi do meu jeito.' };
+    const c = preencherDoModelo(editado, fonte, b.preenchido, dados('Evento Z'));
+    expect(c.texto).toEqual({ ao: 'Ao Sr. Cmt', corpo: 'Escrevi do meu jeito.' });
+  });
+
+  test('sem modelo: não mexe no texto', () => {
+    expect(preencherDoModelo({ ao: 'a', corpo: 'b' }, null, vazio, dados('X')).texto).toEqual({ ao: 'a', corpo: 'b' });
+  });
+
+  test('ao enviar, o nº provisório vira o nº de verdade (qualquer ano)', () => {
+    expect(trocarNumeroProvisorio('Ref. OFÍCIO 8BPMM-____/03/26 e 8BPMM-____/03/27.', '8BPMM-2219/03/26')).toBe(
+      'Ref. OFÍCIO 8BPMM-2219/03/26 e 8BPMM-2219/03/26.',
+    );
+    expect(trocarNumeroProvisorio('Sem número.', '8BPMM-1/03/26')).toBe('Sem número.');
   });
 });

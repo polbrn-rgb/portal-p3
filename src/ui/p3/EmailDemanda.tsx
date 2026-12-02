@@ -22,6 +22,8 @@ import {
   modelosDoModo,
   MODOS_EMAIL,
   numeroProvisorio,
+  preencherDoModelo,
+  type TextoEmail,
   ROTULO_MODO,
   type ModeloEmail,
   type ModoEmail,
@@ -41,6 +43,10 @@ import { HistoricoEmails } from './AtalhoEmail';
 export type RascunhoEmail = {
   modo: ModoEmail;
   modeloId: string;
+  /** Texto do modelo escolhido (com {demanda}, {numero}…): o usuário só vê o texto já pronto. */
+  fonte: TextoEmail | null;
+  /** O que o portal pôs nos campos da última vez (para saber se a pessoa editou à mão). */
+  preenchido: TextoEmail;
   dados: DadosEmail;
   pdf: File | null;
   imagens: { chefe: string; transmissor: string };
@@ -102,12 +108,14 @@ export function EmailDemanda(p: Props) {
     p.aoMudar({
       modo,
       modeloId: modelo?.id ?? '',
+      fonte: modelo ? { ao: modelo.ao, corpo: modelo.corpo } : null,
+      preenchido: { ao: '', corpo: '' },
       dados: {
         para: modo === 'responder' ? enderecoDoRemetente(pendente?.remetente) : '',
         cc: EMAIL_FUNCIONAL,
-        ao: modelo?.ao ?? '',
+        ao: '',
         assunto: '',
-        corpo: modelo?.corpo ?? '',
+        corpo: '',
         transmissor: p.responsaveis.includes(p.demanda.responsavel) ? p.demanda.responsavel : '',
         anexarPlanilha: false,
       },
@@ -220,14 +228,31 @@ function Compor(
   useEffect(() => {
     if (!primeiro) return;
     mudarRascunho((a) =>
-      a.modeloId || a.dados.ao || a.dados.corpo ? a : { ...a, modeloId: primeiro.id, dados: { ...a.dados, ao: primeiro.ao, corpo: primeiro.corpo } },
+      a.modeloId || a.dados.ao || a.dados.corpo
+        ? a
+        : { ...a, modeloId: primeiro.id, fonte: { ao: primeiro.ao, corpo: primeiro.corpo }, preenchido: { ao: '', corpo: '' } },
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [primeiro]);
 
+  // O campo mostra o texto como vai sair: o modelo com os dados da demanda (e acompanha se a demanda mudar).
+  useEffect(() => {
+    mudarRascunho((a) => {
+      const { texto, preenchido } = preencherDoModelo({ ao: a.dados.ao, corpo: a.dados.corpo }, a.fonte, a.preenchido, vars);
+      if (texto.ao === a.dados.ao && texto.corpo === a.dados.corpo && preenchido.ao === a.preenchido.ao && preenchido.corpo === a.preenchido.corpo) return a;
+      return { ...a, preenchido, dados: { ...a.dados, ...texto } };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [r.fonte, vars.demanda, vars.numero, vars.tipo, vars.origem]);
+
   function escolherModelo(id: string) {
     const m = p.modelos.find((x) => x.id === id);
-    mudarRascunho((a) => ({ ...a, modeloId: id, dados: { ...a.dados, ao: m ? m.ao : a.dados.ao, corpo: m ? m.corpo : a.dados.corpo } }));
+    // Trocar de modelo troca o texto; "Sem modelo" deixa o texto como está, para escrever.
+    mudarRascunho((a) =>
+      m
+        ? { ...a, modeloId: id, fonte: { ao: m.ao, corpo: m.corpo }, preenchido: { ao: '', corpo: '' }, dados: { ...a.dados, ao: '', corpo: '' } }
+        : { ...a, modeloId: '', fonte: null },
+    );
   }
 
   return (
@@ -265,7 +290,8 @@ function Compor(
         <textarea rows={5} value={r.dados.corpo} onChange={(e) => mudar('corpo', e.target.value)} />
       </Campo>
       <p className="ajuda-pendentes">
-        O assunto é a Demanda (resumo). {'{demanda}'}, {'{numero}'}, {'{tipo}'} e {'{origem}'} no texto viram os dados da demanda.
+        O texto já vem com os dados da demanda e pode ser editado. O assunto é a Demanda (resumo).
+        {!d.numero && ' O nº com ____ é preenchido ao salvar.'}
       </p>
       <Campo rotulo="Transmitido por" obrigatorio erro={p.erros.transmissor}>
         <select value={r.dados.transmissor} disabled={Boolean(meu)} onChange={(e) => mudar('transmissor', e.target.value)}>

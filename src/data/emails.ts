@@ -14,7 +14,7 @@ import {
 } from 'firebase/firestore';
 import type { DadosDemanda } from '../domain/demanda';
 import { hojeISO } from '../domain/datas';
-import { aplicarModelo, assuntoDoEmail, modelosDe, type ModeloEmail, type ModoEmail } from '../domain/modeloEmail';
+import { aplicarModelo, assuntoDoEmail, modelosDe, trocarNumeroProvisorio, type ModeloEmail, type ModoEmail } from '../domain/modeloEmail';
 import {
   CID_CHEFE,
   CID_TRANSMISSOR,
@@ -182,7 +182,7 @@ export async function enviarEmailDemanda(db: Firestore, p: PedidoDemanda, aoProg
   const d = p.demanda;
   const nMsg = numeroMensagem(d);
   const assunto = d.saida.replace(/\s+/g, ' ').trim();
-  // O texto do modelo guarda {demanda}, {numero}…: só aqui o nº existe.
+  // O texto já vem pronto, com "8BPMM-____/03/AA" no lugar do nº (só aqui ele existe); {demanda}… escritos à mão também valem.
   const vars = { demanda: assunto, numero: nMsg, tipo: d.tipoSaida, origem: d.numeroOrigem };
   const pedido: PedidoEmail = {
     atalho: 'numerador',
@@ -198,9 +198,9 @@ export async function enviarEmailDemanda(db: Firestore, p: PedidoDemanda, aoProg
         data: hojeISO(),
         numeroMensagem: nMsg,
         titulo: tituloDoTipo(d.tipoSaida),
-        ao: aplicarModelo(p.email.ao, vars).trim(),
+        ao: trocarNumeroProvisorio(aplicarModelo(p.email.ao, vars), nMsg).trim(),
         assunto,
-        corpo: aplicarModelo(p.email.corpo, vars),
+        corpo: trocarNumeroProvisorio(aplicarModelo(p.email.corpo, vars), nMsg),
         ...(p.original && p.modo !== 'novo' ? { original: p.original } : {}),
       },
       { chefe: `cid:${CID_CHEFE}`, transmissor: `cid:${CID_TRANSMISSOR}` },
