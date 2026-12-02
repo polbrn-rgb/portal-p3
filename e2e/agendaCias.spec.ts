@@ -59,6 +59,14 @@ test('Sala de Operações tem agenda própria; o CFP não', async ({ page }) => 
   await entrar(page, 'sala', SENHA_TESTE);
   await expect(page.getByRole('heading', { name: 'Agenda', level: 2 })).toBeVisible();
   await expect(page.getByLabel('Prazos da P/3')).toBeVisible();
+  // A agenda fica só na aba "Resultados das operações".
+  const abas = page.getByRole('navigation', { name: 'Sala de Operações' });
+  for (const aba of ['Resultados das Cias', 'QAP do dia', 'Planilhas Compartilhadas']) {
+    await abas.getByRole('button', { name: aba }).click();
+    await expect(page.getByRole('heading', { name: 'Agenda', level: 2 })).toHaveCount(0);
+  }
+  await abas.getByRole('button', { name: 'Resultados das operações' }).click();
+  await expect(page.getByRole('heading', { name: 'Agenda', level: 2 })).toBeVisible();
   await sair(page);
   await entrar(page, 'cfp', SENHA_TESTE);
   await expect(page.getByRole('heading', { name: 'Agenda', level: 2 })).toHaveCount(0);

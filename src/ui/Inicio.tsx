@@ -33,11 +33,7 @@ export function Inicio({ sessao }: { sessao: Sessao }) {
       {sessao.tipo === 'p3' && <PainelP3 admin={sessao.admin} />}
       {sessao.tipo === 'unidade' && <PainelUnidade unidade={sessao.unidade} sigla={sessao.sigla} />}
       {sessao.tipo === 'sala' && (
-        <>
-          <PaginaSala comResultadosCias />
-          {/* Agenda própria da Sala (a do CFP não tem; quem entra pelo login do CFP não vê esta). */}
-          <Agenda rota="" dono="sala" />
-        </>
+        <PaginaSala comResultadosCias />
       )}
       {sessao.tipo === 'cfp' && <PaginasCfp />}
       {sessao.tipo === 'cgp' && <PaginaCgp unidade={sessao.unidade} sigla={sessao.sigla} />}
@@ -108,7 +104,11 @@ function PaginaSala({ comResultadosCias = false }: { comResultadosCias?: boolean
         </button>
       </nav>
       {aba === 'operacoes' ? (
-        <PainelSala />
+        <>
+          <PainelSala />
+          {/* Agenda própria da Sala, só na aba de resultados das operações (o CFP não vê esta). */}
+          <Agenda rota="" dono="sala" />
+        </>
       ) : aba === 'cias' ? (
         <ResultadosCias />
       ) : aba === 'qap' ? (
