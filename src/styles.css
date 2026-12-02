@@ -3997,3 +3997,58 @@ li.agenda-linha {
     flex-basis: auto;
   }
 }
+
+/* E-mail pelo Numerador: botões fechados até usar; no celular um embaixo do outro, largura toda. */
+.botoes-email-demanda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.botoes-email-demanda .botao {
+  min-height: 44px;
+}
+
+.compor-email-demanda {
+  margin-top: 0;
+  min-width: 0;
+}
+
+.compor-email-demanda input,
+.compor-email-demanda select,
+.compor-email-demanda textarea {
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* Administrador → Modelos de e-mail */
+.variaveis-modelo {
+  margin: 0 0 12px;
+  padding-left: 20px;
+}
+
+.lista-modelos {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.item-modelo {
+  display: grid;
+  gap: 4px;
+  border-top: 1px solid var(--cor-borda, #d0d7e2);
+  padding-top: 12px;
+}
+
+.texto-modelo {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .botoes-email-demanda .botao {
+    flex: 1 1 100%;
+  }
+}

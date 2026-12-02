@@ -1,0 +1,152 @@
+import { expect, test, type Page } from '@playwright/test';
+import { getApps, initializeApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
+import { entrar, irPara, sobraLateral } from './ajuda';
+import { SENHA_TESTE } from './dados';
+
+const admin = () => getFirestore(getApps()[0] ?? initializeApp({ projectId: 'demo-portal-p3' }));
+
+// O e-mail só sai com as assinaturas do Capitão e de quem transmite (Administrador → Assinaturas de e-mail).
+async function assinaturas() {
+  await admin().doc('assinaturas/cap-filipi').set({ nome: 'Cap Filipi', re: '', nomeCompleto: 'FILIPI TESTE', posto: 'Cap PM' });
+  await admin().doc('assinaturas/sd-priscila').set({ nome: 'Sd Priscila', re: '', nomeCompleto: 'PRISCILA TESTE', posto: 'SD PM - 1C' });
+}
+
+async function emailsDa(numero: number) {
+  const s = await admin().collection('emails').where('demandaNumero', '==', numero).get();
+  return s.docs.map((d) => d.data());
+}
+
+const numeroGerado = async (page: Page) => Number((await page.locator('.numero-gerado').innerText()).replace(/\D/g, ''));
+
+test('demanda que chegou por e-mail: responde com o nº e o tipo de saída no cabeçalho', async ({ page }, info) => {
+  await assinaturas();
+  const id = `email_e2e${info.project.name}${Date.now()}`;
+  const assunto = `Pedido de apoio ${info.project.name} ${Date.now()}`;
+  await admin().doc(`caixaEntrada/${id}`).set({
+    tipo: 'email',
+    status: 'pendente',
+    dataEntrada: '2026-03-10',
+    recebidoEm: new Date().toISOString(),
+    assunto,
+    texto: 'Solicito apoio de policiamento no evento.',
+    remetente: 'CPA M-11 <CPAM11@policiamilitar.sp.gov.br>',
+    linkGmail: '',
+    anexos: [],
+  });
+
+  await entrar(page, 'p3', SENHA_TESTE);
+  await page.evaluate((i) => (window.location.hash = `#/destinar/${i}`), id);
+  const bloco = page.getByRole('group', { name: 'E-mail', exact: true });
+  // Fechado: só os botões (ocupa pouco espaço).
+  await expect(bloco.getByRole('button')).toHaveText(['↩️ Responder e-mail', '➡️ Encaminhar e-mail', '✉️ Novo e-mail']);
+  await expect(page.getByRole('button', { name: 'Salvar', exact: true })).toBeVisible();
+
+  await page.getByLabel('Responsável').selectOption('Sd Priscila');
+  await bloco.getByRole('button', { name: /Responder e-mail/ }).click();
+  const compor = page.getByRole('group', { name: 'Responder e-mail' });
+  await expect(compor.getByLabel(/^Para/)).toHaveValue('cpam11@policiamilitar.sp.gov.br');
+  await expect(compor.getByLabel(/^Transmitido por/)).toHaveValue('Sd Priscila');
+  await expect(compor.getByLabel('Modelo')).not.toHaveValue('');
+  await compor.getByLabel(/^Ao/).fill('Ao Sr. Cmt CPA M-11');
+  await compor.getByLabel(/^Texto/).fill('Em resposta sobre {demanda}, segue {tipo} {numero}.');
+  await compor.getByText(/^Prévia/).click();
+  await expect(compor.locator('.previa-email-corpo')).toContainText('OFÍCIO Nº 8BPMM-____/03/26');
+  await expect(compor.locator('.previa-email-corpo')).toContainText('Mensagem original');
+  expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
+  // As assinaturas são desenhadas no aparelho (sem a fonte da internet leva alguns segundos).
+  await expect(compor.getByRole('img', { name: 'Assinatura de quem transmitiu' })).toBeVisible({ timeout: 15_000 });
+
+  await page.getByRole('button', { name: 'Salvar e enviar e-mail' }).click();
+  await expect(page.getByRole('status')).toContainText('Demanda registrada');
+  await expect(page.getByRole('status')).toContainText('E-mail na fila');
+
+  const numero = await numeroGerado(page);
+  const [email, ...outros] = await emailsDa(numero);
+  expect(outros).toHaveLength(0);
+  expect(email).toMatchObject({
+    atalho: 'numerador',
+    modo: 'responder',
+    status: 'pedido',
+    para: ['cpam11@policiamilitar.sp.gov.br'],
+    numeroMensagem: `8BPMM-${numero}/03/26`,
+    assunto: `OFÍCIO Nº 8BPMM-${numero}/03/26 - ${assunto}`,
+    transmissor: 'sd-priscila',
+  });
+  expect(email.html).toContain(`Em resposta sobre ${assunto}, segue OFÍCIO 8BPMM-${numero}/03/26.`);
+  expect(email.html).toContain('Solicito apoio de policiamento no evento.');
+  expect(email.imagens.chefe).toMatch(/^data:image\/png;base64,/);
+  // A demanda segue em aberto (o e-mail do Numerador não conclui).
+  expect((await admin().doc(`demandas/${numero}`).get()).data()).toMatchObject({ status: 'em_aberto', origem: 'E-mail' });
+});
+
+test('demanda nova: só "Novo e-mail"; confere o e-mail antes de salvar e dá para desistir', async ({ page }, info) => {
+  await assinaturas();
+  const assunto = `Sem e-mail ${info.project.name} ${Date.now()}`;
+  await entrar(page, 'p3', SENHA_TESTE);
+  await page.getByRole('link', { name: '+ Nova demanda' }).click();
+  await page.getByLabel('Demanda (resumo)').fill(assunto);
+  const bloco = page.getByRole('group', { name: 'E-mail', exact: true });
+  await expect(bloco.getByRole('button')).toHaveText(['✉️ Novo e-mail']);
+
+  await bloco.getByRole('button', { name: /Novo e-mail/ }).click();
+  const compor = page.getByRole('group', { name: 'Novo e-mail' });
+  await compor.getByLabel(/^Para/).fill('');
+  expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
+  await page.getByRole('button', { name: 'Salvar e enviar e-mail' }).click();
+  await expect(compor.getByText('Informe para quem vai o e-mail.')).toBeVisible();
+  await expect(page.getByText('Demanda registrada')).toHaveCount(0);
+
+  // Desistiu do e-mail: volta a ser só "Salvar" e nada vai para a fila.
+  await compor.getByRole('button', { name: '✕ Não enviar e-mail' }).click();
+  await expect(page.getByRole('group', { name: 'Novo e-mail' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Demanda registrada');
+  await expect(page.getByRole('status')).not.toContainText('E-mail');
+  expect(await emailsDa(await numeroGerado(page))).toHaveLength(0);
+});
+
+test('Administrador cria um modelo e ele aparece na caixa "Modelo" do Numerador', async ({ page }, info) => {
+  await assinaturas();
+  const nome = `Modelo e2e ${info.project.name} ${Date.now()}`;
+  await entrar(page, 'p3', SENHA_TESTE);
+  await irPara(page, /Administrador/);
+  await page.getByLabel(/Senha do Administrador/).fill(SENHA_TESTE);
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Administrador' }).getByRole('link', { name: 'Modelos de e-mail' }).click();
+  await expect(page.getByRole('heading', { name: 'Modelos de e-mail' })).toBeVisible();
+
+  const novo = page.locator('.cartao', { has: page.getByRole('heading', { name: 'Novo e-mail' }) });
+  await novo.getByRole('button', { name: '+ Novo modelo' }).click();
+  await novo.getByRole('button', { name: 'Salvar modelo' }).click();
+  await expect(novo.getByText('Dê um nome ao modelo.')).toBeVisible();
+  await novo.getByLabel(/^Nome do modelo/).fill(nome);
+  await novo.getByLabel(/^Ao/).fill('Aos Srs. Cmts de Cia');
+  await novo.getByLabel(/^Texto do e-mail/).fill('Convoco para {demanda}.');
+  await novo.getByRole('button', { name: 'Salvar modelo' }).click();
+  await expect(page.getByRole('status')).toHaveText('Modelo salvo.');
+  await expect(novo.getByText(nome)).toBeVisible();
+  expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
+
+  // No Numerador: escolhe o modelo e o texto vem pronto.
+  await page.evaluate(() => (window.location.hash = '#/nova'));
+  await page.getByLabel('Demanda (resumo)').fill('Reunião de comando');
+  await page.getByRole('group', { name: 'E-mail', exact: true }).getByRole('button', { name: /Novo e-mail/ }).click();
+  const compor = page.getByRole('group', { name: 'Novo e-mail' });
+  await compor.getByLabel('Modelo').selectOption({ label: nome });
+  await expect(compor.getByLabel(/^Ao/)).toHaveValue('Aos Srs. Cmts de Cia');
+  await expect(compor.getByLabel(/^Texto/)).toHaveValue('Convoco para {demanda}.');
+  await compor.getByText(/^Prévia/).click();
+  await expect(compor.locator('.previa-email-corpo')).toContainText('Convoco para Reunião de comando.');
+
+  // Limpa: exclui o modelo criado.
+  await irPara(page, /Administrador/);
+  // Sair da aba fecha o Administrador: entra de novo.
+  await page.getByLabel(/Senha do Administrador/).fill(SENHA_TESTE);
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Administrador' }).getByRole('link', { name: 'Modelos de e-mail' }).click();
+  page.once('dialog', (d) => void d.accept());
+  await page.locator('.item-modelo', { hasText: nome }).getByRole('button', { name: 'Excluir' }).click();
+  await expect(page.getByRole('status')).toHaveText('Modelo excluído.');
+  await expect(page.getByText(nome)).toHaveCount(0);
+});

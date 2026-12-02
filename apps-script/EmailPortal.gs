@@ -17,11 +17,14 @@ function processarEmails_() {
       gravarCampos_('emails/' + e.id, { status: 'erro', erro: err.message });
       return;
     }
-    // Mensagem enviada: a MSG ELETRÔNICA fica finalizada no Numerador e o PDF enviado sai do banco.
-    try {
-      gravarCampos_('demandas/' + e.dados.demandaNumero, { status: 'concluido' });
-    } catch (err2) {
-      console.error('E-mail ' + e.id + ' (finalizar demanda): ' + err2.message);
+    // Mensagem enviada: a MSG ELETRÔNICA do atalho (EAP) fica finalizada no Numerador e o PDF enviado sai do banco.
+    // E-mail feito pelo Numerador não conclui a demanda: ela segue o fluxo normal.
+    if (e.dados.atalho !== 'numerador') {
+      try {
+        gravarCampos_('demandas/' + e.dados.demandaNumero, { status: 'concluido' });
+      } catch (err2) {
+        console.error('E-mail ' + e.id + ' (finalizar demanda): ' + err2.message);
+      }
     }
     pdfs.forEach(function (a) {
       try {
@@ -37,7 +40,7 @@ function processarEmails_() {
 function enviarEmailPortal_(d) {
   var imagens = d.imagens || {};
   if (!imagens.chefe || !imagens.transmissor) throw new Error('O e-mail veio sem as assinaturas. Monte de novo pelo portal.');
-  var anexos = (d.anexos || []).map(anexoEmail_);
+  var anexos = (d.anexos || []).map(anexoEmail_).concat(anexosDoOriginal_(d));
   GmailApp.sendEmail((d.para || []).join(','), d.assunto, htmlParaTexto_(d.html), {
     htmlBody: d.html,
     cc: (d.cc || []).join(','),
@@ -49,6 +52,19 @@ function enviarEmailPortal_(d) {
     attachments: anexos
   });
   return (d.anexos || []).filter(function (a) { return a.tipo === 'pdf'; }).map(function (a) { return a.id; });
+}
+
+/** Encaminhar pelo Numerador: os anexos do e-mail que chegou vão junto. */
+function anexosDoOriginal_(d) {
+  if (d.modo !== 'encaminhar' || !d.gmailId) return [];
+  var msg = null;
+  try {
+    msg = GmailApp.getMessageById(d.gmailId);
+  } catch (e) {
+    msg = null;
+  }
+  if (!msg) throw new Error('O e-mail original não está mais no Gmail da P/3: envie como novo e-mail.');
+  return msg.getAttachments({ includeInlineImages: false }).map(function (a) { return a.copyBlob(); });
 }
 
 function anexoEmail_(a) {

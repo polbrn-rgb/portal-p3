@@ -1,0 +1,303 @@
+import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
+import { assinaturaDe, observarAssinaturas, observarEmails, observarModelosEmail, ultimosEnderecos } from '../../data/emails';
+import { obterPendente } from '../../data/pendentes';
+import { hojeISO } from '../../domain/datas';
+import {
+  assinaturaChefe,
+  EMAIL_FUNCIONAL,
+  montarHtmlEmail,
+  numeroMensagem,
+  tituloDoTipo,
+  validarEmail,
+  type Assinatura,
+  type ConteudoEmail,
+  type DadosEmail,
+  type EmailEnviado,
+  type ErrosEmail,
+} from '../../domain/email';
+import {
+  aplicarModelo,
+  enderecoDoRemetente,
+  gmailIdDaPendente,
+  modelosDoModo,
+  MODOS_EMAIL,
+  numeroProvisorio,
+  ROTULO_MODO,
+  type ModeloEmail,
+  type ModoEmail,
+} from '../../domain/modeloEmail';
+import { erroDoPdf, type Pendente } from '../../domain/pendente';
+import { desenharAssinatura } from '../../lib/assinatura';
+import { db } from '../../lib/firebase';
+import { meuRE, responsavelDoRE } from '../../lib/quemSou';
+import { useAoVivo } from '../../lib/useAoVivo';
+import { Campo } from '../Campo';
+import { HistoricoEmails } from './AtalhoEmail';
+
+// E-mail pelo Numerador: responder / encaminhar o e-mail que chegou ou escrever um novo, com texto pronto (modelo).
+// Fica fechado até a P/3 escolher; ao salvar a demanda, o e-mail vai para a fila do motor com o nº dela.
+
+/** O e-mail que a P/3 está montando (o formulário da demanda guarda e envia ao salvar). */
+export type RascunhoEmail = {
+  modo: ModoEmail;
+  modeloId: string;
+  dados: DadosEmail;
+  pdf: File | null;
+  imagens: { chefe: string; transmissor: string };
+  /** Falta assinatura no Administrador ('' = tudo certo). */
+  faltaAssinatura: string;
+  original?: ConteudoEmail['original'];
+  gmailId?: string;
+};
+
+/** Antes de salvar: erros dos campos e o aviso geral ('' = pode enviar). */
+export function conferirRascunho(r: RascunhoEmail): { erros: ErrosEmail; pdf: string; geral: string } {
+  const erros = validarEmail({ ...r.dados, assunto: r.dados.assunto || '-' });
+  const pdf = erroDoPdf(r.pdf);
+  const semImagem = !r.faltaAssinatura && (!r.imagens.chefe || !r.imagens.transmissor) ? 'Aguarde: desenhando as assinaturas…' : '';
+  return { erros, pdf, geral: r.faltaAssinatura || semImagem };
+}
+
+type DemandaEmail = { numero?: number; numeroDocumento?: string; dataEntrada: string; tipoSaida: string; saida: string; numeroOrigem: string; responsavel: string };
+
+type Props = {
+  demanda: DemandaEmail;
+  /** Demanda que veio de pendente (a nova, já carregada) ou id dela (demanda existente). */
+  pendente?: Pendente;
+  pendenteId?: string;
+  responsaveis: string[];
+  rascunho: RascunhoEmail | null;
+  aoMudar: Dispatch<SetStateAction<RascunhoEmail | null>>;
+  erros: ErrosEmail;
+  erroPdf: string;
+};
+
+export function EmailDemanda(p: Props) {
+  const modelos = useAoVivo<ModeloEmail[]>((ok, erro) => observarModelosEmail(db, ok, erro), [], 'Não foi possível carregar os modelos de e-mail.');
+  const assinaturas = useAoVivo<Assinatura[]>((ok, erro) => observarAssinaturas(db, ok, erro), [], 'Não foi possível carregar as assinaturas.');
+  const enviados = useAoVivo<EmailEnviado[]>(
+    (ok, erro) => (p.demanda.numero ? observarEmails(db, 'numerador', String(p.demanda.numero), ok, erro) : (ok([]), () => undefined)),
+    [p.demanda.numero],
+  );
+  const [pendente, setPendente] = useState<Pendente | null>(p.pendente ?? null);
+  useEffect(() => {
+    if (p.pendente || !p.pendenteId?.startsWith('email_')) return;
+    let vivo = true;
+    obterPendente(db, p.pendenteId).then(
+      (x) => vivo && setPendente(x),
+      () => undefined,
+    );
+    return () => {
+      vivo = false;
+    };
+  }, [p.pendente, p.pendenteId]);
+
+  const doEmail = pendente?.tipo === 'email';
+  const modos = MODOS_EMAIL.filter((m) => m === 'novo' || doEmail);
+  const listaModelos = modelos.valor ?? [];
+
+  function abrir(modo: ModoEmail) {
+    const modelo = modelosDoModo(listaModelos, modo)[0];
+    const original = doEmail && pendente ? { remetente: pendente.remetente, assunto: pendente.assunto, texto: pendente.texto } : undefined;
+    p.aoMudar({
+      modo,
+      modeloId: modelo?.id ?? '',
+      dados: {
+        para: modo === 'responder' ? enderecoDoRemetente(pendente?.remetente) : '',
+        cc: EMAIL_FUNCIONAL,
+        ao: modelo?.ao ?? '',
+        assunto: '',
+        corpo: modelo?.corpo ?? '',
+        transmissor: p.responsaveis.includes(p.demanda.responsavel) ? p.demanda.responsavel : '',
+        anexarPlanilha: false,
+      },
+      pdf: null,
+      imagens: { chefe: '', transmissor: '' },
+      faltaAssinatura: '',
+      original,
+      gmailId: modo === 'encaminhar' ? gmailIdDaPendente(pendente) : undefined,
+    });
+    // Novo e-mail: Para/Cc da última vez.
+    if (modo === 'novo') {
+      void ultimosEnderecos(db, 'numerador').then(
+        (u) =>
+          u &&
+          p.aoMudar((a) => (a?.modo === 'novo' ? { ...a, dados: { ...a.dados, para: a.dados.para || u.para, cc: u.cc || a.dados.cc } } : a)),
+        () => undefined,
+      );
+    }
+  }
+
+  return (
+    <fieldset className="cartao grupo grupo-email-demanda">
+      <legend>E-mail</legend>
+      {!p.rascunho ? (
+        <div className="botoes-email-demanda">
+          {modos.map((m) => (
+            <button key={m} className="botao secundario" type="button" onClick={() => abrir(m)}>
+              {m === 'responder' ? '↩️ ' : m === 'encaminhar' ? '➡️ ' : '✉️ '}
+              {ROTULO_MODO[m]}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <Compor
+          {...p}
+          rascunho={p.rascunho}
+          modelos={modelosDoModo(listaModelos, p.rascunho.modo)}
+          assinaturas={assinaturas.valor ?? []}
+        />
+      )}
+      {modelos.erro && <p className="mensagem erro">{modelos.erro}</p>}
+      {enviados.valor && enviados.valor.length > 0 && <HistoricoEmails lista={enviados.valor} />}
+    </fieldset>
+  );
+}
+
+function Compor(
+  p: Props & { rascunho: RascunhoEmail; modelos: ModeloEmail[]; assinaturas: Assinatura[] },
+) {
+  const r = p.rascunho;
+  // Sempre a partir do rascunho mais novo (o desenho das assinaturas chega depois).
+  const mudarRascunho = (f: (atual: RascunhoEmail) => RascunhoEmail) => p.aoMudar((a) => (a ? f(a) : a));
+  const mudar = <K extends keyof DadosEmail>(k: K, v: DadosEmail[K]) => mudarRascunho((a) => ({ ...a, dados: { ...a.dados, [k]: v } }));
+
+  // Login individual: "Transmitido por" é quem está logado (travado).
+  const meu = responsavelDoRE(p.assinaturas, meuRE());
+  useEffect(() => {
+    if (meu && r.dados.transmissor !== meu) mudar('transmissor', meu);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [meu, r.dados.transmissor]);
+
+  const chefe = assinaturaChefe(p.assinaturas);
+  const transmissor = r.dados.transmissor ? assinaturaDe(p.assinaturas, r.dados.transmissor) : undefined;
+  const faltaAssinatura = !chefe
+    ? 'Falta a assinatura do Capitão, chefe da seção (Administrador → Assinaturas de e-mail).'
+    : r.dados.transmissor && !transmissor?.nomeCompleto
+      ? `Falta a assinatura de ${r.dados.transmissor} (Administrador → Assinaturas de e-mail).`
+      : '';
+  useEffect(() => {
+    if (faltaAssinatura !== r.faltaAssinatura) mudarRascunho((a) => ({ ...a, faltaAssinatura }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [faltaAssinatura, r.faltaAssinatura]);
+
+  // As assinaturas são desenhadas no modelo padrão, com os dados de cada um.
+  useEffect(() => {
+    let vivo = true;
+    const desenhar = (a?: { nomeCompleto: string; posto: string }) => (a?.nomeCompleto ? desenharAssinatura(a).catch(() => '') : Promise.resolve(''));
+    void Promise.all([desenhar(chefe), desenhar(transmissor)]).then(([c, t]) => vivo && mudarRascunho((a) => ({ ...a, imagens: { chefe: c, transmissor: t } })));
+    return () => {
+      vivo = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chefe, transmissor]);
+
+  const d = p.demanda;
+  const numero = d.numero ? numeroMensagem({ numero: d.numero, numeroDocumento: d.numeroDocumento, dataEntrada: d.dataEntrada }) : numeroProvisorio(d.dataEntrada);
+  const assunto = d.saida.replace(/\s+/g, ' ').trim();
+  const vars = { demanda: assunto, numero, tipo: d.tipoSaida, origem: d.numeroOrigem };
+  const titulo = tituloDoTipo(d.tipoSaida);
+  const previa = useMemo(
+    () =>
+      montarHtmlEmail(
+        {
+          data: hojeISO(),
+          numeroMensagem: numero,
+          titulo,
+          ao: aplicarModelo(r.dados.ao, vars),
+          assunto: assunto || '(preencha a Demanda)',
+          corpo: aplicarModelo(r.dados.corpo, vars),
+          ...(r.original && r.modo !== 'novo' ? { original: r.original } : {}),
+        },
+        r.imagens,
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [numero, titulo, assunto, d.numeroOrigem, d.tipoSaida, r.dados.ao, r.dados.corpo, r.original, r.modo, r.imagens],
+  );
+
+  // Abriu antes de os modelos carregarem: aplica o primeiro quando chegarem (só se nada foi escrito ainda).
+  const primeiro = p.modelos[0];
+  useEffect(() => {
+    if (!primeiro) return;
+    mudarRascunho((a) =>
+      a.modeloId || a.dados.ao || a.dados.corpo ? a : { ...a, modeloId: primeiro.id, dados: { ...a.dados, ao: primeiro.ao, corpo: primeiro.corpo } },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [primeiro]);
+
+  function escolherModelo(id: string) {
+    const m = p.modelos.find((x) => x.id === id);
+    mudarRascunho((a) => ({ ...a, modeloId: id, dados: { ...a.dados, ao: m ? m.ao : a.dados.ao, corpo: m ? m.corpo : a.dados.corpo } }));
+  }
+
+  return (
+    <div className="form-atalho-email compor-email-demanda" role="group" aria-label={ROTULO_MODO[r.modo]}>
+      <div className="atalho-email-topo">
+        <strong>
+          {r.modo === 'responder' ? '↩️ ' : r.modo === 'encaminhar' ? '➡️ ' : '✉️ '}
+          {ROTULO_MODO[r.modo]}
+        </strong>
+        <button className="botao secundario" type="button" onClick={() => p.aoMudar(null)}>
+          ✕ Não enviar e-mail
+        </button>
+      </div>
+      <Campo rotulo="Modelo">
+        <select value={r.modeloId} onChange={(e) => escolherModelo(e.target.value)}>
+          <option value="">Sem modelo (escrever)</option>
+          {p.modelos.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.nome}
+            </option>
+          ))}
+        </select>
+      </Campo>
+      <Campo rotulo="Para" obrigatorio erro={p.erros.para}>
+        <input type="text" inputMode="email" autoComplete="off" value={r.dados.para} onChange={(e) => mudar('para', e.target.value)} />
+      </Campo>
+      <Campo rotulo="Cc" erro={p.erros.cc}>
+        <input type="text" inputMode="email" autoComplete="off" value={r.dados.cc} onChange={(e) => mudar('cc', e.target.value)} />
+      </Campo>
+      <p className="ajuda-pendentes">Mais de um endereço: separe por vírgula.</p>
+      <Campo rotulo="Ao" obrigatorio erro={p.erros.ao}>
+        <input type="text" value={r.dados.ao} placeholder="Ao Sr. Cmt CPA M-11" onChange={(e) => mudar('ao', e.target.value)} />
+      </Campo>
+      <Campo rotulo="Texto" obrigatorio erro={p.erros.corpo}>
+        <textarea rows={5} value={r.dados.corpo} onChange={(e) => mudar('corpo', e.target.value)} />
+      </Campo>
+      <p className="ajuda-pendentes">
+        O assunto é a Demanda (resumo). {'{demanda}'}, {'{numero}'}, {'{tipo}'} e {'{origem}'} no texto viram os dados da demanda.
+      </p>
+      <Campo rotulo="Transmitido por" obrigatorio erro={p.erros.transmissor}>
+        <select value={r.dados.transmissor} disabled={Boolean(meu)} onChange={(e) => mudar('transmissor', e.target.value)}>
+          <option value="">Escolha…</option>
+          {p.responsaveis.map((x) => (
+            <option key={x} value={x}>
+              {x}
+            </option>
+          ))}
+        </select>
+      </Campo>
+      {r.modo === 'encaminhar' && (
+        <p className="ajuda-pendentes">{r.gmailId ? 'Os anexos do e-mail original vão junto.' : 'O e-mail original não foi achado: os anexos dele não vão junto.'}</p>
+      )}
+      <Campo rotulo="PDF (opcional, até 10 MB)" erro={p.erroPdf}>
+        <input
+          type="file"
+          accept="application/pdf,.pdf"
+          onChange={(e) => {
+            const f = e.target.files?.[0] ?? null;
+            mudarRascunho((a) => ({ ...a, pdf: f }));
+          }}
+        />
+      </Campo>
+      <details className="previa-email">
+        <summary>Prévia {d.numero ? '' : '(o nº sai do Numerador ao salvar)'}</summary>
+        <p className="pendente-detalhe">
+          Assunto: {titulo} Nº {numero} - {assunto}
+        </p>
+        <div className="previa-email-corpo" dangerouslySetInnerHTML={{ __html: previa }} />
+      </details>
+      {faltaAssinatura && <p className="mensagem aviso">{faltaAssinatura}</p>}
+    </div>
+  );
+}

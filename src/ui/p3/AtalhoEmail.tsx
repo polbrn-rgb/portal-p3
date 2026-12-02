@@ -269,7 +269,7 @@ function situacao(e: EmailEnviado): string {
   return 'Na fila (sai em até 10 minutos)…';
 }
 
-function HistoricoEmails({ lista }: { lista: EmailEnviado[] }) {
+export function HistoricoEmails({ lista }: { lista: EmailEnviado[] }) {
   return (
     <ul className="historico-emails">
       {lista.map((e) => (
