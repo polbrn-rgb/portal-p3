@@ -37,6 +37,9 @@ import { StatusAutomacao } from './StatusAutomacao';
 import { BaixarPdf } from '../BaixarPdf';
 import { ConteudoPendente } from './ListaPendentes';
 import { useMeuResponsavel } from '../../lib/quemSou';
+import { enviarEmailDemanda } from '../../data/emails';
+import type { ErrosEmail } from '../../domain/email';
+import { conferirRascunho, EmailDemanda, type RascunhoEmail } from './EmailDemanda';
 import { Campo } from '../Campo';
 
 export function NovaDemanda() {
@@ -126,7 +129,19 @@ function novaComResponsavel(): DadosDemanda {
   return nova;
 }
 
-function Registrada({ numero, numeroDocumento, aoNova, dePendente }: { numero: number; numeroDocumento?: string; aoNova: () => void; dePendente: boolean }) {
+function Registrada({
+  numero,
+  numeroDocumento,
+  aoNova,
+  dePendente,
+  aviso,
+}: {
+  numero: number;
+  numeroDocumento?: string;
+  aoNova: () => void;
+  dePendente: boolean;
+  aviso?: string;
+}) {
   const [copiado, setCopiado] = useState(false);
   async function copiar() {
     try {
@@ -143,6 +158,7 @@ function Registrada({ numero, numeroDocumento, aoNova, dePendente }: { numero: n
         <p>Demanda registrada</p>
         <strong className="numero-gerado">{numeroDocumento || `Nº ${numero}`}</strong>
         {numeroDocumento && <span className="dica">Nº interno {numero}</span>}
+        {aviso && <p className={aviso.startsWith('✉️') ? 'mensagem aviso' : 'mensagem erro'}>{aviso}</p>}
         <div className="acoes-linha">
           <button className="botao secundario" type="button" onClick={copiar}>
             {copiado ? 'Copiado!' : 'Copiar número'}
@@ -164,7 +180,7 @@ function Registrada({ numero, numeroDocumento, aoNova, dePendente }: { numero: n
 }
 
 function FormDemanda({ existente, pendente }: { existente?: Demanda; pendente?: Pendente }) {
-  const [original] = useState<DadosDemanda>(() =>
+  const [original, setOriginal] = useState<DadosDemanda>(() =>
     existente ? dadosDe(existente) : pendente ? demandaDaPendente(pendente, novaComResponsavel()) : novaComResponsavel(),
   );
   const [dados, setDados] = useState<DadosDemanda>(original);
@@ -187,7 +203,11 @@ function FormDemanda({ existente, pendente }: { existente?: Demanda; pendente?: 
     setDados((d) => ({ ...d, responsavel: meuResponsavel as DadosDemanda['responsavel'] }));
   }, [meuResponsavel, listas, existente]);
   const [destinosAbertos, setDestinosAbertos] = useState(false);
-  const [registrada, setRegistrada] = useState<{ numero: number; numeroDocumento?: string } | null>(null);
+  const [registrada, setRegistrada] = useState<{ numero: number; numeroDocumento?: string; aviso?: string } | null>(null);
+  // E-mail montado junto (sai ao salvar, com o nº da demanda).
+  const [rascunho, setRascunho] = useState<RascunhoEmail | null>(null);
+  const [errosEmail, setErrosEmail] = useState<ErrosEmail>({});
+  const [erroPdfEmail, setErroPdfEmail] = useState('');
   const [erros, setErros] = useState<ErrosDemanda>({});
   const [salvando, setSalvando] = useState(false);
   const [erroGeral, setErroGeral] = useState('');
@@ -210,8 +230,12 @@ function FormDemanda({ existente, pendente }: { existente?: Demanda; pendente?: 
     const encontrados = validarDemanda(limpo, listas);
     setErros(encontrados);
     setErroGeral('');
-    if (Object.keys(encontrados).length > 0) {
-      setErroGeral('Confira os campos destacados.');
+    const email = rascunho ? conferirRascunho(rascunho) : null;
+    setErrosEmail(email?.erros ?? {});
+    setErroPdfEmail(email?.pdf ?? '');
+    const emailComProblema = Boolean(email && (Object.keys(email.erros).length > 0 || email.pdf || email.geral));
+    if (Object.keys(encontrados).length > 0 || emailComProblema) {
+      setErroGeral(email?.geral && Object.keys(encontrados).length === 0 ? email.geral : 'Confira os campos destacados.');
       return;
     }
     setSalvando(true);
@@ -224,11 +248,26 @@ function FormDemanda({ existente, pendente }: { existente?: Demanda; pendente?: 
       if (existente) {
         const campos = await atualizarDemanda(db, existente.id, original, limpo);
         if (edicaoPrecisaAutomacao(campos)) cutucarMotor();
+        if (rascunho) {
+          // A demanda já foi salva: se o e-mail falhar, fica na tela para tentar de novo (sem salvar de novo).
+          setOriginal(limpo);
+          if (!(await colocarEmailNaFila(rascunho, { ...limpo, numero: existente.numero, numeroDocumento: existente.numeroDocumento }))) {
+            setErroGeral('A demanda foi salva, mas o e-mail não entrou na fila. Confira a internet e toque em Salvar de novo.');
+            setSalvando(false);
+            return;
+          }
+        }
         irPara('#/demandas');
       } else {
         const gerado = await criarDemandaNumerada(db, limpo, pendente?.id);
         if (precisaAutomacao(limpo)) cutucarMotor();
-        setRegistrada(gerado);
+        let aviso: string | undefined;
+        if (rascunho) {
+          aviso = (await colocarEmailNaFila(rascunho, { ...limpo, ...gerado }))
+            ? '✉️ E-mail na fila: sai pelo Gmail da P/3 em até 10 minutos.'
+            : 'O e-mail não entrou na fila (confira a internet). Abra a demanda na lista e envie de novo.';
+        }
+        setRegistrada({ ...gerado, aviso });
         setSalvando(false);
       }
     } catch (e) {
@@ -242,6 +281,26 @@ function FormDemanda({ existente, pendente }: { existente?: Demanda; pendente?: 
         setErroGeral('Não foi possível salvar. Verifique a conexão e tente de novo.');
       }
       setSalvando(false);
+    }
+  }
+
+  /** true = o e-mail entrou na fila do motor. */
+  async function colocarEmailNaFila(r: RascunhoEmail, d: DadosDemanda & { numero: number; numeroDocumento?: string }): Promise<boolean> {
+    try {
+      await enviarEmailDemanda(db, {
+        demanda: { numero: d.numero, numeroDocumento: d.numeroDocumento, dataEntrada: d.dataEntrada, tipoSaida: d.tipoSaida, saida: d.saida, numeroOrigem: d.numeroOrigem },
+        modo: r.modo,
+        email: r.dados,
+        original: r.original,
+        gmailId: r.gmailId,
+        imagens: r.imagens,
+        pdf: r.pdf,
+      });
+      cutucarMotor();
+      setRascunho(null);
+      return true;
+    } catch {
+      return false;
     }
   }
 
@@ -264,9 +323,11 @@ function FormDemanda({ existente, pendente }: { existente?: Demanda; pendente?: 
         numero={registrada.numero}
         numeroDocumento={registrada.numeroDocumento}
         dePendente={Boolean(pendente)}
+        aviso={registrada.aviso}
         aoNova={() => {
           setDados(novaComResponsavel());
           setErros({});
+          setRascunho(null);
           setRegistrada(null);
         }}
       />
@@ -459,6 +520,17 @@ function FormDemanda({ existente, pendente }: { existente?: Demanda; pendente?: 
         </div>
       </fieldset>
 
+      <EmailDemanda
+        demanda={{ ...dados, numero: existente?.numero, numeroDocumento: existente?.numeroDocumento }}
+        pendente={pendente}
+        pendenteId={existente?.pendenteId}
+        responsaveis={opcoesDoCampo(listas, 'responsaveis')}
+        rascunho={rascunho}
+        aoMudar={setRascunho}
+        erros={errosEmail}
+        erroPdf={erroPdfEmail}
+      />
+
       {existente && <StatusAutomacao demandaId={existente.id} />}
       {existente && <RespostasCias demandaId={existente.id} />}
       {existente && <AgendaDaDemanda demandaId={existente.id} />}
@@ -487,7 +559,7 @@ function FormDemanda({ existente, pendente }: { existente?: Demanda; pendente?: 
           </button>
         )}
         <button className="botao destaque" type="submit" disabled={salvando}>
-          {salvando ? 'Salvando…' : 'Salvar'}
+          {salvando ? 'Salvando…' : rascunho ? 'Salvar e enviar e-mail' : 'Salvar'}
         </button>
       </div>
     </form>

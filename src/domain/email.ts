@@ -14,7 +14,7 @@ export const ENDERECO_ASSINATURA = 'RUA VILELA, 331 - TATUAPÉ - SÃO PAULO - SP
 /** Largura em que a assinatura aparece no e-mail (a imagem tem o dobro, para ficar nítida). */
 export const LARGURA_ASSINATURA = 397;
 
-export type AtalhoEmail = 'eap';
+export type AtalhoEmail = 'eap' | 'numerador';
 export type StatusEmail = 'pedido' | 'enviando' | 'enviado' | 'erro';
 
 /** O que a P/3 preenche no atalho. Para e Cc: e-mails separados por vírgula, ponto e vírgula ou espaço. */
@@ -46,6 +46,10 @@ export type PedidoEmail = {
   status: StatusEmail;
   erro?: string;
   enviadoEm?: string;
+  /** Numerador: responder, encaminhar ou novo. */
+  modo?: 'responder' | 'encaminhar' | 'novo';
+  /** Encaminhar: id da mensagem no Gmail da P/3 (o motor anexa os anexos dela). */
+  gmailId?: string;
 };
 
 export type EmailEnviado = PedidoEmail & { id: string; criadoEm?: { toDate: () => Date } | null };
@@ -152,7 +156,24 @@ function esc(t: string): string {
 export const CID_CHEFE = 'assinaturaChefe';
 export const CID_TRANSMISSOR = 'assinaturaTransmissor';
 
-export type ConteudoEmail = { data: string; numeroMensagem: string; de?: string; ao: string; assunto: string; corpo: string };
+export type ConteudoEmail = {
+  data: string;
+  numeroMensagem: string;
+  de?: string;
+  ao: string;
+  assunto: string;
+  corpo: string;
+  /** Título antes do nº (o tipo de saída). Padrão: MENSAGEM ELETRÔNICA. */
+  titulo?: string;
+  /** Responder/encaminhar: o e-mail original, citado no fim. */
+  original?: { remetente?: string; assunto: string; texto: string };
+};
+
+/** Tipo de saída -> título do cabeçalho ("MSG ELETRÔNICA" -> "MENSAGEM ELETRÔNICA"; os outros ficam como estão). */
+export function tituloDoTipo(tipo: string): string {
+  const t = tipo.trim();
+  return !t || t === 'MSG ELETRÔNICA' ? 'MENSAGEM ELETRÔNICA' : t;
+}
 
 /** HTML da mensagem eletrônica no padrão da P/3 (estilos em linha: funciona no Gmail e no Outlook). */
 export function montarHtmlEmail(c: ConteudoEmail, img: { chefe: string; transmissor: string }): string {
@@ -172,7 +193,7 @@ export function montarHtmlEmail(c: ConteudoEmail, img: { chefe: string; transmis
     p('text-align:center;font-weight:bold;', 'SECRETARIA DA SEGURANÇA PÚBLICA'),
     p('text-align:center;font-weight:bold;margin-bottom:16px;', 'POLÍCIA MILITAR DO ESTADO DE SÃO PAULO'),
     p('text-align:right;margin-bottom:16px;', `São Paulo, ${esc(dataPorExtenso(c.data))}.`),
-    p('font-weight:bold;margin-bottom:12px;', `MENSAGEM ELETRÔNICA Nº ${esc(c.numeroMensagem)}`),
+    p('font-weight:bold;margin-bottom:12px;', `${esc(c.titulo ?? 'MENSAGEM ELETRÔNICA')} Nº ${esc(c.numeroMensagem)}`),
     p('', `Do ${esc((c.de ?? DE_PADRAO).replace(/^Do\s+/i, ''))}`),
     p('', esc(c.ao)),
     p('margin-bottom:16px;', `Assunto: ${esc(c.assunto)}`),
@@ -187,6 +208,20 @@ export function montarHtmlEmail(c: ConteudoEmail, img: { chefe: string; transmis
     imagem(img.chefe, 'Assinatura do Ch Seç Op'),
     p('margin:16px 0 4px;', 'Transmitido por:'),
     imagem(img.transmissor, 'Assinatura de quem transmitiu'),
+    c.original ? citacaoOriginal(c.original) : '',
+    '</div>',
+  ].join('');
+}
+
+function citacaoOriginal(o: NonNullable<ConteudoEmail['original']>): string {
+  const linha = (rotulo: string, v?: string) => (v?.trim() ? `<b>${rotulo}:</b> ${esc(v.trim())}<br>` : '');
+  return [
+    '<div style="margin-top:24px;padding-left:12px;border-left:3px solid #ccc;color:#444;font-size:13px;">',
+    '<p style="margin:0 0 8px;">---------- Mensagem original ----------<br>',
+    linha('De', o.remetente),
+    linha('Assunto', o.assunto),
+    '</p>',
+    `<p style="margin:0;white-space:normal;">${esc(o.texto.trim()).replace(/\n/g, '<br>')}</p>`,
     '</div>',
   ].join('');
 }

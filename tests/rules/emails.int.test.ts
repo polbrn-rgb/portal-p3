@@ -3,7 +3,19 @@ import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestE
 import { doc, getDoc, getDocs, collection, setDoc, updateDoc, type Firestore } from 'firebase/firestore';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { obterDemanda } from '../../src/data/demandas';
-import { enviarEmailAtalho, reenviarEmail, salvarAssinatura, ultimosEnderecos } from '../../src/data/emails';
+import {
+  enviarEmailAtalho,
+  enviarEmailDemanda,
+  observarModelosEmail,
+  reenviarEmail,
+  salvarAssinatura,
+  salvarModelosEmail,
+  alterarModelosEmail,
+  ultimosEnderecos,
+} from '../../src/data/emails';
+import { criarDemandaNumerada } from '../../src/data/demandas';
+import { modelosPadrao, type ModeloEmail } from '../../src/domain/modeloEmail';
+import { hojeISO } from '../../src/domain/datas';
 import { demandaVazia } from '../../src/domain/demanda';
 import type { DadosEmail } from '../../src/domain/email';
 
@@ -99,5 +111,99 @@ describe('Atalho de e-mail', () => {
     const cia = como('conta-1cia', { perfil: 'unidade', unidade: '1cia' });
     await assertFails(getDoc(doc(cia, 'assinaturas', 'cap-filipi')));
     await assertFails(getDocs(collection(cia, 'emails')));
+  });
+});
+
+describe('E-mail pelo Numerador', () => {
+  const imagens = { chefe: 'data:image/png;base64,AAAA', transmissor: 'data:image/png;base64,BBBB' };
+  async function demanda(extra: Partial<ReturnType<typeof demandaVazia>> = {}) {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore() as unknown as Firestore, 'contadores/demandas'), { ultimo: 2218 }));
+    const dados = { ...demandaVazia('2026-03-10'), tipoSaida: 'OFÍCIO' as const, saida: 'Policiamento do evento X', numeroOrigem: 'CPA-55', destinos: [], ...extra };
+    const gerado = await criarDemandaNumerada(p3, dados);
+    return { ...dados, ...gerado };
+  }
+
+  test('novo e-mail: cabeçalho com o tipo de saída e o nº da demanda; não lança outra demanda nem conclui', async () => {
+    const d = await demanda();
+    await enviarEmailDemanda(p3, {
+      demanda: d,
+      modo: 'novo',
+      email: email({ assunto: '', corpo: 'Ref. {demanda}, {tipo} {numero} (origem {origem}).' }),
+      imagens,
+    });
+    const fila = (await getDocs(collection(p3, 'emails'))).docs.map((x) => x.data());
+    expect(fila).toHaveLength(1);
+    expect(fila[0]).toMatchObject({
+      atalho: 'numerador',
+      refId: '2219',
+      modo: 'novo',
+      status: 'pedido',
+      numeroMensagem: '8BPMM-2219/03/26',
+      demandaNumero: 2219,
+      assunto: 'OFÍCIO Nº 8BPMM-2219/03/26 - Policiamento do evento X',
+      anexos: [],
+    });
+    expect(fila[0]).not.toHaveProperty('gmailId');
+    expect(fila[0].html).toContain('OFÍCIO Nº 8BPMM-2219/03/26');
+    expect(fila[0].html).toContain('Ref. Policiamento do evento X, OFÍCIO 8BPMM-2219/03/26 (origem CPA-55).');
+    expect(fila[0].html).not.toContain('Mensagem original');
+    // A data do e-mail é a do envio.
+    expect(fila[0].html).toContain(`São Paulo, ${hojeISO().slice(8, 10)} de`);
+    // Nenhuma demanda a mais e a demanda continua em aberto.
+    expect((await getDocs(collection(p3, 'demandas'))).size).toBe(1);
+    expect(await obterDemanda(p3, '2219')).toMatchObject({ status: 'em_aberto' });
+    // Para/Cc do "novo" ficam para a próxima; o do EAP não muda.
+    expect(await ultimosEnderecos(p3, 'numerador')).toEqual({ para: 'cpam11secop@policiamilitar.sp.gov.br', cc: '8bpmmp3@policiamilitar.sp.gov.br' });
+    expect(await ultimosEnderecos(p3, 'eap')).toBeNull();
+  });
+
+  test('MSG ELETRÔNICA mantém o cabeçalho "MENSAGEM ELETRÔNICA"', async () => {
+    const d = await demanda({ tipoSaida: 'MSG ELETRÔNICA' });
+    await enviarEmailDemanda(p3, { demanda: d, modo: 'novo', email: email(), imagens });
+    const [e] = (await getDocs(collection(p3, 'emails'))).docs.map((x) => x.data());
+    expect(e.assunto).toBe('MENSAGEM ELETRÔNICA Nº 8BPMM-2219/03/26 - Policiamento do evento X');
+  });
+
+  test('encaminhar: cita o original e leva o id do Gmail (anexos); responder cita sem o id', async () => {
+    const d = await demanda();
+    const original = { remetente: 'CPA <cpa@pm.sp.gov.br>', assunto: 'Pedido de policiamento', texto: 'Solicito apoio.' };
+    await enviarEmailDemanda(p3, { demanda: d, modo: 'encaminhar', email: email(), original, gmailId: '18f00abc', imagens });
+    await enviarEmailDemanda(p3, { demanda: d, modo: 'responder', email: email(), original, gmailId: '18f00abc', imagens });
+    const fila = (await getDocs(collection(p3, 'emails'))).docs.map((x) => x.data());
+    const enc = fila.find((x) => x.modo === 'encaminhar')!;
+    const resp = fila.find((x) => x.modo === 'responder')!;
+    expect(enc.gmailId).toBe('18f00abc');
+    expect(enc.html).toContain('Mensagem original');
+    expect(enc.html).toContain('Solicito apoio.');
+    expect(resp).not.toHaveProperty('gmailId');
+    expect(resp.html).toContain('Solicito apoio.');
+    // Responder/encaminhar não mexem nos endereços guardados do "novo".
+    expect(await ultimosEnderecos(p3, 'numerador')).toBeNull();
+  });
+
+  test('modelos: sem nada salvo vêm os padrões; o Administrador grava; a P/3 só lê; a Cia nem lê', async () => {
+    // Cada leitura numa conexão nova (sem o cache da anterior).
+    let n = 0;
+    const lidos = () =>
+      new Promise<ModeloEmail[]>((ok, erro) => {
+        const parar = observarModelosEmail(como(`conta-p3-${n++}`, { perfil: 'p3' }), (l) => (parar(), ok(l)), erro);
+      });
+    expect(await lidos()).toEqual(modelosPadrao());
+
+    const meus: ModeloEmail[] = [{ id: 'novo-1', nome: 'Convocação', modo: 'novo', ao: 'Aos Srs. Cmts de Cia', corpo: 'Convoco para {demanda}.' }];
+    await assertSucceeds(salvarModelosEmail(admin, meus));
+    expect(await lidos()).toEqual(meus);
+    await assertFails(salvarModelosEmail(p3, modelosPadrao()));
+    await assertFails(setDoc(doc(p3, 'config', 'modelosEmail'), { itens: [] }));
+    await assertFails(alterarModelosEmail(p3, () => []));
+    // Dois Administradores ao mesmo tempo: nenhum apaga o modelo do outro.
+    const outro = como('conta-admin-2', { perfil: 'admin' });
+    const modelo = (id: string): ModeloEmail => ({ id, nome: id, modo: 'novo', ao: '', corpo: 'x' });
+    await Promise.all([alterarModelosEmail(admin, (l) => [...l, modelo('a')]), alterarModelosEmail(outro, (l) => [...l, modelo('b')])]);
+    expect((await lidos()).map((m) => m.id).sort()).toEqual(['a', 'b', 'novo-1']);
+    const cia = como('conta-1cia', { perfil: 'unidade', unidade: '1cia' });
+    await assertFails(getDoc(doc(cia, 'config', 'modelosEmail')));
+    // A P/3 continua gravando os endereços da última vez (config/emails).
+    await assertSucceeds(setDoc(doc(p3, 'config', 'emails'), { numerador: { para: 'a@b.com', cc: '' } }, { merge: true }));
   });
 });

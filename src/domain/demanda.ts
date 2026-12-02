@@ -56,6 +56,8 @@ export type Demanda = DadosDemanda & {
   /** PDF que veio da pendente (SEI / Ordem Verbal); some quando a demanda é finalizada. */
   arquivoId?: string;
   arquivoNome?: string;
+  /** Veio de uma pendente (e-mail: "email_" + id da mensagem no Gmail). */
+  pendenteId?: string;
 };
 
 export type ErrosDemanda = Partial<Record<keyof DadosDemanda, string>>;

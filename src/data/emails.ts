@@ -5,6 +5,7 @@ import {
   getDoc,
   onSnapshot,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -12,6 +13,8 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 import type { DadosDemanda } from '../domain/demanda';
+import { hojeISO } from '../domain/datas';
+import { aplicarModelo, assuntoDoEmail, modelosDe, type ModeloEmail, type ModoEmail } from '../domain/modeloEmail';
 import {
   CID_CHEFE,
   CID_TRANSMISSOR,
@@ -26,6 +29,8 @@ import {
   type DadosEmail,
   type EmailEnviado,
   type PedidoEmail,
+  type ConteudoEmail,
+  tituloDoTipo,
 } from '../domain/email';
 import { enviarArquivo } from './arquivos';
 import { criarDemandaNumerada } from './demandas';
@@ -127,4 +132,87 @@ export async function enviarEmailAtalho(db: Firestore, p: PedidoAtalho, aoProgre
 /** Deu erro no envio: põe de novo na fila (mesmo nº, sem lançar outra demanda). */
 export async function reenviarEmail(db: Firestore, id: string): Promise<void> {
   await updateDoc(doc(db, 'emails', id), { status: 'pedido', erro: '' });
+}
+
+// ---------- E-mail pelo Numerador ----------
+// Modelos de texto em config/modelosEmail (o Administrador grava; a P/3 só lê).
+
+export function observarModelosEmail(db: Firestore, ok: (l: ModeloEmail[]) => void, erro: (e: Error) => void): () => void {
+  return onSnapshot(doc(db, 'config', 'modelosEmail'), (s) => ok(modelosDe(s.exists() ? s.data() : undefined)), erro);
+}
+
+const gravavel = (itens: readonly ModeloEmail[]) => ({
+  itens: itens.map((m) => ({ id: m.id, nome: m.nome.trim(), modo: m.modo, ao: m.ao.trim(), corpo: m.corpo.trim() })),
+  atualizadoEm: serverTimestamp(),
+});
+
+export async function salvarModelosEmail(db: Firestore, itens: readonly ModeloEmail[]): Promise<void> {
+  await setDoc(doc(db, 'config', 'modelosEmail'), gravavel(itens));
+}
+
+/** Muda a lista a partir do que está no banco agora (dois Administradores ao mesmo tempo não se apagam). */
+export async function alterarModelosEmail(db: Firestore, mudar: (atual: ModeloEmail[]) => ModeloEmail[]): Promise<void> {
+  const ref = doc(db, 'config', 'modelosEmail');
+  await runTransaction(db, async (tx) => {
+    const s = await tx.get(ref);
+    tx.set(ref, gravavel(mudar(modelosDe(s.exists() ? s.data() : undefined))));
+  });
+}
+
+export type PedidoDemanda = {
+  /** A demanda já gravada no Numerador (dá o nº). */
+  demanda: { numero: number; numeroDocumento?: string; dataEntrada: string; tipoSaida: string; saida: string; numeroOrigem: string };
+  modo: ModoEmail;
+  email: DadosEmail;
+  /** Responder/encaminhar: o e-mail que chegou (citado no fim). */
+  original?: ConteudoEmail['original'];
+  /** Encaminhar: id da mensagem no Gmail (o motor junta os anexos dela). */
+  gmailId?: string;
+  imagens: { chefe: string; transmissor: string };
+  pdf?: File | null;
+};
+
+/** Põe na fila do motor o e-mail de uma demanda já numerada (não lança outra linha no Numerador). */
+export async function enviarEmailDemanda(db: Firestore, p: PedidoDemanda, aoProgredir?: (feito: number) => void): Promise<void> {
+  const anexos: AnexoEmail[] = [];
+  if (p.pdf) {
+    const a = await enviarArquivo(db, p.pdf, aoProgredir);
+    anexos.push({ tipo: 'pdf', id: a.id, nome: a.nome });
+  }
+  const d = p.demanda;
+  const nMsg = numeroMensagem(d);
+  const assunto = d.saida.replace(/\s+/g, ' ').trim();
+  // O texto do modelo guarda {demanda}, {numero}…: só aqui o nº existe.
+  const vars = { demanda: assunto, numero: nMsg, tipo: d.tipoSaida, origem: d.numeroOrigem };
+  const pedido: PedidoEmail = {
+    atalho: 'numerador',
+    refId: String(d.numero),
+    para: listaEmails(p.email.para),
+    cc: listaEmails(p.email.cc),
+    assunto: assuntoDoEmail(d.tipoSaida, nMsg, assunto),
+    numeroMensagem: nMsg,
+    demandaNumero: d.numero,
+    transmissor: idAssinatura(p.email.transmissor),
+    html: montarHtmlEmail(
+      {
+        data: hojeISO(),
+        numeroMensagem: nMsg,
+        titulo: tituloDoTipo(d.tipoSaida),
+        ao: aplicarModelo(p.email.ao, vars).trim(),
+        assunto,
+        corpo: aplicarModelo(p.email.corpo, vars),
+        ...(p.original && p.modo !== 'novo' ? { original: p.original } : {}),
+      },
+      { chefe: `cid:${CID_CHEFE}`, transmissor: `cid:${CID_TRANSMISSOR}` },
+    ),
+    anexos,
+    imagens: p.imagens,
+    status: 'pedido',
+    modo: p.modo,
+    ...(p.modo === 'encaminhar' && p.gmailId ? { gmailId: p.gmailId } : {}),
+  };
+  await addDoc(collection(db, 'emails'), { ...pedido, criadoEm: serverTimestamp() });
+  if (p.modo === 'novo') {
+    await setDoc(doc(db, 'config', 'emails'), { numerador: { para: p.email.para.trim(), cc: p.email.cc.trim() } }, { merge: true });
+  }
 }
