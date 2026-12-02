@@ -67,7 +67,7 @@ async function abrirEClicar(botao: Locator, link: Locator) {
 /** Vai para uma aba da Cia/Força Tática pelo menu (no celular abre o ☰ antes). */
 export async function irParaAbaCia(
   page: Page,
-  aba: 'Painel de Demandas' | 'Documentos Mensais' | 'Aperfeiçoamento' | 'RAC' | 'Agenda' | 'Numerador' | 'CGP' | 'Sala de Operações',
+  aba: 'Painel de Demandas' | 'Documentos Mensais' | 'Aperfeiçoamento' | 'RAC' | 'Agenda' | 'Numerador' | 'CGP' | 'Sala de Operações' | 'Planilhas Compartilhadas',
 ) {
   await page.locator('#menu-unidade').waitFor({ state: 'attached' });
   const botao = page.getByRole('button', { name: 'Abrir menu' });

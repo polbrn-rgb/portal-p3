@@ -350,7 +350,7 @@ function Zerar({ db }: { db: Firestore }) {
         agendas (prazos e CFP) são apagados e as pastas do CFP vão para a lixeira do Drive.
       </p>
       <p>
-        <strong>Ficam:</strong> banco de efetivo, contas e senhas, configurações (ex.: Documentos Mensais) e a agenda do CFP.{' '}
+        <strong>Ficam:</strong> banco de efetivo, contas e senhas, configurações (ex.: Documentos Mensais), a agenda do CFP e as Planilhas Compartilhadas.{' '}
         <strong>Não são desfeitos:</strong> o que já foi gravado em planilhas do Drive (Documentos Mensais, EAP, ICC, aba
         Operações do numerador antigo) e os relatórios em Word.
       </p>

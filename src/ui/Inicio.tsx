@@ -14,6 +14,7 @@ const PainelSala = sobDemanda(() => import('./setores/PainelSala'), 'PainelSala'
 // Baixada (e lida no banco) só quando a Sala clica na sub-aba.
 const ResultadosCias = sobDemanda(() => import('./setores/ResultadosCias'), 'ResultadosCias');
 const QapDoDia = sobDemanda(() => import('./setores/QapDoDia'), 'QapDoDia');
+const PlanilhasCompartilhadas = sobDemanda(() => import('./PlanilhasCompartilhadas'), 'PlanilhasCompartilhadas');
 const Agenda = sobDemanda(() => import('./p3/Agenda'), 'Agenda');
 const PaginaCgp = sobDemanda(() => import('./cia/Cgp'), 'PaginaCgp');
 const PaginaSalaCia = sobDemanda(() => import('./cia/ProducaoCia'), 'PaginaSalaCia');
@@ -80,7 +81,7 @@ function PaginasCfp() {
  * Quem entra pelo CFP vê a página da Sala sem essa sub-aba (as regras não deixam o CFP ler a produção das Cias).
  */
 function PaginaSala({ comResultadosCias = false }: { comResultadosCias?: boolean }) {
-  const [aba, setAba] = useState<'operacoes' | 'cias' | 'qap'>('operacoes');
+  const [aba, setAba] = useState<'operacoes' | 'cias' | 'qap' | 'planilhas'>('operacoes');
   if (!comResultadosCias) {
     return (
       <>
@@ -102,8 +103,19 @@ function PaginaSala({ comResultadosCias = false }: { comResultadosCias?: boolean
         <button type="button" aria-current={aba === 'qap' ? 'page' : undefined} onClick={() => setAba('qap')}>
           QAP do dia
         </button>
+        <button type="button" aria-current={aba === 'planilhas' ? 'page' : undefined} onClick={() => setAba('planilhas')}>
+          Planilhas Compartilhadas
+        </button>
       </nav>
-      {aba === 'operacoes' ? <PainelSala /> : aba === 'cias' ? <ResultadosCias /> : <QapDoDia />}
+      {aba === 'operacoes' ? (
+        <PainelSala />
+      ) : aba === 'cias' ? (
+        <ResultadosCias />
+      ) : aba === 'qap' ? (
+        <QapDoDia />
+      ) : (
+        <PlanilhasCompartilhadas perfil={{ tipo: 'sala' }} />
+      )}
     </>
   );
 }

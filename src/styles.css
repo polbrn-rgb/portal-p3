@@ -3909,3 +3909,91 @@ li.agenda-linha {
 .entrada-qap[aria-invalid='true'] {
   border-color: var(--cor-erro, #b42318);
 }
+
+/* Planilhas Compartilhadas (P/3, Cias/FT e Salas de Operações) */
+.planilhas .busca {
+  margin: 8px 0 12px;
+}
+
+.titulo-planilhas {
+  margin: 16px 0 8px;
+  font-size: 1rem;
+  color: var(--cor-secundaria);
+}
+
+.lista-planilhas {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.cartao-planilha {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: var(--cor-cartao);
+  border-radius: var(--raio);
+  border-left: 4px solid #1e8e3e;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.08);
+  min-width: 0;
+}
+
+.form-planilha {
+  border-left-color: var(--cor-destaque);
+  margin-bottom: 12px;
+}
+
+.form-planilha h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.planilha-topo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.planilha-icone {
+  font-size: 1.4rem;
+  flex: none;
+}
+
+.planilha-nome {
+  overflow-wrap: anywhere;
+}
+
+.planilha-sala {
+  align-self: flex-start;
+}
+
+.planilha-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.planilha-acoes .botao {
+  flex: 1 1 auto;
+  padding: 0 14px;
+}
+
+.planilha-acoes .botao.destaque {
+  flex-basis: 100%;
+}
+
+.confirmar-remover p {
+  margin: 0 0 8px;
+}
+
+@media (min-width: 768px) {
+  .lista-planilhas {
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  }
+
+  .planilha-acoes .botao.destaque {
+    flex-basis: auto;
+  }
+}
