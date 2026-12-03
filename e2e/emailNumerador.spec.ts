@@ -161,3 +161,59 @@ test('Administrador cria um modelo e ele aparece na caixa "Modelo" do Numerador'
   await expect(page.getByRole('status')).toHaveText('Modelo excluído.');
   await expect(page.getByText(nome)).toHaveCount(0);
 });
+
+test('Administrador cadastra e-mails; no e-mail a pessoa escolhe da lista ou escreve à mão', async ({ page }, info) => {
+  await assinaturas();
+  const nome = `Contato e2e ${info.project.name} ${Date.now()}`;
+  const endereco = `e2e.${info.project.name}.${Date.now()}@policiamilitar.sp.gov.br`;
+  await entrar(page, 'p3', SENHA_TESTE);
+  await irPara(page, /Administrador/);
+  await page.getByLabel(/Senha do Administrador/).fill(SENHA_TESTE);
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Administrador' }).getByRole('link', { name: 'Modelos de e-mail' }).click();
+
+  const cadastro = page.getByRole('region', { name: 'E-mails cadastrados' });
+  await cadastro.getByRole('button', { name: '+ Novo e-mail' }).click();
+  await cadastro.getByLabel(/^Nome/).fill(nome);
+  await cadastro.getByLabel(/^E-mail/).fill('sem-dominio@pm');
+  await cadastro.getByRole('button', { name: 'Salvar e-mail' }).click();
+  await expect(cadastro.getByText('E-mail inválido (confira o @ e o domínio).')).toBeVisible();
+  await cadastro.getByLabel(/^E-mail/).fill(endereco.toUpperCase());
+  await cadastro.getByRole('button', { name: 'Salvar e-mail' }).click();
+  await expect(cadastro.getByRole('status')).toHaveText('E-mail salvo.');
+  await expect(cadastro.locator('.item-contato', { hasText: nome })).toContainText(endereco);
+  expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
+
+  // Repetido não entra.
+  await cadastro.getByRole('button', { name: '+ Novo e-mail' }).click();
+  await cadastro.getByLabel(/^Nome/).fill(`${nome} 2`);
+  await cadastro.getByLabel(/^E-mail/).fill(endereco);
+  await cadastro.getByRole('button', { name: 'Salvar e-mail' }).click();
+  await expect(cadastro.getByText('Este e-mail já está cadastrado.')).toBeVisible();
+  await cadastro.getByRole('button', { name: 'Cancelar' }).click();
+
+  // No Numerador: escreve um à mão e acrescenta o cadastrado.
+  await page.evaluate(() => (window.location.hash = '#/nova'));
+  await page.getByLabel('Demanda (resumo)').fill('Teste de lista');
+  await page.getByRole('group', { name: 'E-mail', exact: true }).getByRole('button', { name: /Novo e-mail/ }).click();
+  const compor = page.getByRole('group', { name: 'Novo e-mail' });
+  await compor.getByLabel(/^Para/).fill('digitado@policiamilitar.sp.gov.br');
+  await compor.getByLabel('Adicionar ao Para um e-mail cadastrado').selectOption(endereco);
+  await expect(compor.getByLabel(/^Para/)).toHaveValue(`digitado@policiamilitar.sp.gov.br, ${endereco}`);
+  // Já está no Para: não dá para pôr de novo; no Cc entra normalmente.
+  await expect(compor.getByLabel('Adicionar ao Para um e-mail cadastrado').locator(`option[value="${endereco}"]`)).toBeDisabled();
+  await compor.getByLabel(/^Cc/).fill('');
+  await compor.getByLabel('Adicionar ao Cc um e-mail cadastrado').selectOption(endereco);
+  await expect(compor.getByLabel(/^Cc/)).toHaveValue(endereco);
+  expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
+
+  // Limpa: exclui o e-mail cadastrado.
+  await irPara(page, /Administrador/);
+  await page.getByLabel(/Senha do Administrador/).fill(SENHA_TESTE);
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Administrador' }).getByRole('link', { name: 'Modelos de e-mail' }).click();
+  page.once('dialog', (d) => void d.accept());
+  await cadastro.locator('.item-contato', { hasText: nome }).getByRole('button', { name: 'Excluir' }).click();
+  await expect(cadastro.getByRole('status')).toHaveText('E-mail excluído.');
+  await expect(cadastro.getByText(nome)).toHaveCount(0);
+});

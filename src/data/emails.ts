@@ -14,6 +14,7 @@ import {
 } from 'firebase/firestore';
 import type { DadosDemanda } from '../domain/demanda';
 import { hojeISO } from '../domain/datas';
+import { contatosDe, normalizarContato, type ContatoEmail } from '../domain/contatoEmail';
 import { aplicarModelo, assuntoDoEmail, modelosDe, trocarNumeroProvisorio, type ModeloEmail, type ModoEmail } from '../domain/modeloEmail';
 import {
   CID_CHEFE,
@@ -215,4 +216,20 @@ export async function enviarEmailDemanda(db: Firestore, p: PedidoDemanda, aoProg
   if (p.modo === 'novo') {
     await setDoc(doc(db, 'config', 'emails'), { numerador: { para: p.email.para.trim(), cc: p.email.cc.trim() } }, { merge: true });
   }
+}
+
+// ---------- E-mails cadastrados (config/contatosEmail): o Administrador grava; a P/3 só lê ----------
+
+export function observarContatosEmail(db: Firestore, ok: (l: ContatoEmail[]) => void, erro: (e: Error) => void): () => void {
+  return onSnapshot(doc(db, 'config', 'contatosEmail'), (s) => ok(contatosDe(s.exists() ? s.data() : undefined)), erro);
+}
+
+/** Muda a lista a partir do que está no banco agora (dois Administradores ao mesmo tempo não se apagam). */
+export async function alterarContatosEmail(db: Firestore, mudar: (atual: ContatoEmail[]) => ContatoEmail[]): Promise<void> {
+  const ref = doc(db, 'config', 'contatosEmail');
+  await runTransaction(db, async (tx) => {
+    const s = await tx.get(ref);
+    const itens = mudar(contatosDe(s.exists() ? s.data() : undefined)).map(normalizarContato);
+    tx.set(ref, { itens, atualizadoEm: serverTimestamp() });
+  });
 }

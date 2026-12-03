@@ -4052,3 +4052,16 @@ li.agenda-linha {
     flex: 1 1 100%;
   }
 }
+
+/* E-mails cadastrados: "Adicionar da lista…" embaixo do Para / Cc (largura toda, também no celular). */
+.escolher-contato {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin-top: -4px;
+}
+
+.item-contato .texto-modelo {
+  color: var(--cor-suave);
+}

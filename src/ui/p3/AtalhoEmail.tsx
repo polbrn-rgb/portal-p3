@@ -22,6 +22,7 @@ import { meuRE, responsavelDoRE } from '../../lib/quemSou';
 import { useAoVivo } from '../../lib/useAoVivo';
 import { useListas } from '../../lib/useListas';
 import { Campo } from '../Campo';
+import { EscolherContato, useContatosEmail } from './EscolherContato';
 
 type Props = {
   atalho: TipoAtalho;
@@ -84,6 +85,7 @@ function FormAtalho(
     anexarPlanilha: Boolean(p.planilha),
   }));
   const [erros, setErros] = useState<ErrosEmail>({});
+  const contatos = useContatosEmail();
   const [pdf, setPdf] = useState<File | null>(null);
   const [erroPdf, setErroPdf] = useState('');
   const [confirmar, setConfirmar] = useState(false);
@@ -174,10 +176,12 @@ function FormAtalho(
       <Campo rotulo="Para" obrigatorio erro={erros.para}>
         <input type="text" inputMode="email" autoComplete="off" value={dados.para} placeholder="cpam11…@policiamilitar.sp.gov.br" onChange={(e) => mudar('para', e.target.value)} />
       </Campo>
+      <EscolherContato campo="Para" valor={dados.para} contatos={contatos} aoEscolher={(v) => mudar('para', v)} />
       <Campo rotulo="Cc" erro={erros.cc}>
         <input type="text" inputMode="email" autoComplete="off" value={dados.cc} onChange={(e) => mudar('cc', e.target.value)} />
       </Campo>
-      <p className="ajuda-pendentes">Mais de um endereço: separe por vírgula. Fica salvo para a próxima vez.</p>
+      <EscolherContato campo="Cc" valor={dados.cc} contatos={contatos} aoEscolher={(v) => mudar('cc', v)} />
+      <p className="ajuda-pendentes">Escolha da lista ou escreva à mão. Mais de um endereço: separe por vírgula. Fica salvo para a próxima vez.</p>
       <Campo rotulo="Ao" obrigatorio erro={erros.ao}>
         <input type="text" value={dados.ao} onChange={(e) => mudar('ao', e.target.value)} />
       </Campo>

@@ -89,6 +89,8 @@ export type ErrosEmail = Partial<Record<keyof DadosEmail, string>>;
 
 const EMAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
 
+export const emailValido = (e: string) => EMAIL.test(e.trim());
+
 /** "a@x.com; b@y.com c@z.com" -> lista sem repetidos (minúsculas). */
 export function listaEmails(texto: string): string[] {
   const vistos = new Set<string>();
