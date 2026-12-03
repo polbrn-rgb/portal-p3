@@ -41,6 +41,9 @@ test('Planilhas Compartilhadas: P/3 → Força Tática → Sala de Operações d
   await expect(naFt.getByRole('button', { name: 'Remover' })).toHaveCount(0);
   await naFt.getByLabel('Sala de Operações vê').check();
   await expect(naFt.getByLabel('Sala de Operações vê')).toBeChecked();
+  // A caixa marca na hora e fica desabilitada até o banco confirmar: só sai depois de gravado
+  // (sair antes perde a gravação e a Sala não vê a planilha).
+  await expect(naFt.getByLabel('Sala de Operações vê')).toBeEnabled();
   expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
   if (info.project.name === 'celular') await page.screenshot({ path: test.info().outputPath('ft.png'), fullPage: true });
   await sair(page);

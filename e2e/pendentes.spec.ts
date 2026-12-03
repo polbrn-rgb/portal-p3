@@ -6,6 +6,10 @@ import { SENHA_TESTE } from './dados';
 
 const admin = () => getFirestore(getApps()[0] ?? initializeApp({ projectId: 'demo-portal-p3' }));
 
+// A data de hoje vem do relógio do aparelho (em São Paulo para a P/3). Sem isto, das 21h à meia-noite
+// o navegador de teste (UTC) já estaria no dia seguinte e a hora do cadastro pareceria de outro dia.
+test.use({ timezoneId: 'America/Sao_Paulo' });
+
 test('SEI lançado nas pendentes ganha destino e vai para o Numerador', async ({ page }, info) => {
   const assunto = `Escolta SEI ${info.project.name} ${Date.now()}`;
   await entrar(page, 'p3', SENHA_TESTE);

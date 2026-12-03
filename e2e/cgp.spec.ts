@@ -44,7 +44,9 @@ test('CGP da Cia: enviar com período, aviso de já enviada, fotos e recado', as
   await page.getByRole('navigation', { name: 'Página do CGP' }).getByRole('link', { name: 'Recados' }).click();
   await page.getByRole('textbox', { name: /^Recado/ }).fill(`Recado ${assunto}`);
   await page.getByRole('button', { name: 'Enviar recado' }).click();
-  await expect(page.getByText(`Recado ${assunto}`)).toBeVisible();
+  // Gravado quando a caixa de texto limpa (antes disso o texto está na caixa e na lista ao mesmo tempo).
+  await expect(page.getByRole('textbox', { name: /^Recado/ })).toHaveValue('');
+  await expect(page.locator('.recado-texto', { hasText: `Recado ${assunto}` })).toBeVisible();
 
   // Fotos: campos obrigatórios, depois importa 3
   await page.getByRole('navigation', { name: 'Página do CGP' }).getByRole('link', { name: 'Importação de fotos' }).click();
@@ -84,7 +86,7 @@ test('CGP da Cia: enviar com período, aviso de já enviada, fotos e recado', as
   await ordemCgp.getByRole('button', { name: /Baixar$/ }).click();
   expect((await baixouOrdem).suggestedFilename()).toBe('OS 4cia.pdf');
   await expect(ordemCgp.getByRole('button', { name: /Trocar ordem|Tirar ordem/ })).toHaveCount(0);
-  await expect(page.getByText(`Recado ${assunto}`)).toBeVisible();
+  await expect(page.locator('.recado-texto', { hasText: `Recado ${assunto}` })).toBeVisible();
   await page.getByRole('navigation', { name: 'Página do CGP' }).getByRole('link', { name: 'Importação de fotos' }).click();
   await expect(page.getByRole('img', { name: `Operação — Praça ${assunto}` })).toHaveCount(3);
   // O acesso do CGP não encaminha (isso é da Cia).

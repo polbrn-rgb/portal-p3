@@ -11,6 +11,8 @@ import {
   salvarAssinatura,
   salvarModelosEmail,
   alterarModelosEmail,
+  alterarContatosEmail,
+  observarContatosEmail,
   ultimosEnderecos,
 } from '../../src/data/emails';
 import { criarDemandaNumerada } from '../../src/data/demandas';
@@ -219,5 +221,26 @@ describe('E-mail pelo Numerador', () => {
     await assertFails(getDoc(doc(cia, 'config', 'modelosEmail')));
     // A P/3 continua gravando os endereços da última vez (config/emails).
     await assertSucceeds(setDoc(doc(p3, 'config', 'emails'), { numerador: { para: 'a@b.com', cc: '' } }, { merge: true }));
+  });
+});
+
+describe('E-mails cadastrados', () => {
+  test('o Administrador cadastra; a P/3 só lê; a Cia nem lê; dois ao mesmo tempo não se apagam', async () => {
+    const p3Admin = como('conta-admin-2', { perfil: 'admin' });
+    await Promise.all([
+      alterarContatosEmail(admin, (l) => [...l, { id: 'a', nome: 'CPA M-11', email: ' CPAM11@policiamilitar.sp.gov.br ' }]),
+      alterarContatosEmail(p3Admin, (l) => [...l, { id: 'b', nome: 'Batalhão', email: 'btl@policiamilitar.sp.gov.br' }]),
+    ]);
+    const lidos = await new Promise<unknown>((ok, erro) => {
+      const parar = observarContatosEmail(como('conta-p3-leitura', { perfil: 'p3' }), (l) => (parar(), ok(l)), erro);
+    });
+    expect(lidos).toEqual([
+      { id: 'b', nome: 'Batalhão', email: 'btl@policiamilitar.sp.gov.br' },
+      { id: 'a', nome: 'CPA M-11', email: 'cpam11@policiamilitar.sp.gov.br' },
+    ]);
+    await assertFails(alterarContatosEmail(p3, () => []));
+    await assertFails(setDoc(doc(p3, 'config', 'contatosEmail'), { itens: [] }));
+    const cia = como('conta-1cia', { perfil: 'unidade', unidade: '1cia' });
+    await assertFails(getDoc(doc(cia, 'config', 'contatosEmail')));
   });
 });

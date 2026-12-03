@@ -35,6 +35,7 @@ import { meuRE, responsavelDoRE } from '../../lib/quemSou';
 import { useAoVivo } from '../../lib/useAoVivo';
 import { Campo } from '../Campo';
 import { HistoricoEmails } from './AtalhoEmail';
+import { EscolherContato, useContatosEmail } from './EscolherContato';
 
 // E-mail pelo Numerador: responder / encaminhar o e-mail que chegou ou escrever um novo, com texto pronto (modelo).
 // Fica fechado até a P/3 escolher; ao salvar a demanda, o e-mail vai para a fila do motor com o nº dela.
@@ -166,6 +167,7 @@ function Compor(
   p: Props & { rascunho: RascunhoEmail; modelos: ModeloEmail[]; assinaturas: Assinatura[] },
 ) {
   const r = p.rascunho;
+  const contatos = useContatosEmail();
   // Sempre a partir do rascunho mais novo (o desenho das assinaturas chega depois).
   const mudarRascunho = (f: (atual: RascunhoEmail) => RascunhoEmail) => p.aoMudar((a) => (a ? f(a) : a));
   const mudar = <K extends keyof DadosEmail>(k: K, v: DadosEmail[K]) => mudarRascunho((a) => ({ ...a, dados: { ...a.dados, [k]: v } }));
@@ -279,10 +281,12 @@ function Compor(
       <Campo rotulo="Para" obrigatorio erro={p.erros.para}>
         <input type="text" inputMode="email" autoComplete="off" value={r.dados.para} onChange={(e) => mudar('para', e.target.value)} />
       </Campo>
+      <EscolherContato campo="Para" valor={r.dados.para} contatos={contatos} aoEscolher={(v) => mudar('para', v)} />
       <Campo rotulo="Cc" erro={p.erros.cc}>
         <input type="text" inputMode="email" autoComplete="off" value={r.dados.cc} onChange={(e) => mudar('cc', e.target.value)} />
       </Campo>
-      <p className="ajuda-pendentes">Mais de um endereço: separe por vírgula.</p>
+      <EscolherContato campo="Cc" valor={r.dados.cc} contatos={contatos} aoEscolher={(v) => mudar('cc', v)} />
+      <p className="ajuda-pendentes">Escolha da lista ou escreva à mão. Mais de um endereço: separe por vírgula.</p>
       <Campo rotulo="Ao" obrigatorio erro={p.erros.ao}>
         <input type="text" value={r.dados.ao} placeholder="Ao Sr. Cmt CPA M-11" onChange={(e) => mudar('ao', e.target.value)} />
       </Campo>
