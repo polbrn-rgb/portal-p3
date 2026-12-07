@@ -42,6 +42,21 @@ test('Ordem de Serviço + Operações Policiais entra no Checklist Operações',
   await expect(depois.getByLabel('21/12/2099')).toHaveValue('777');
   await expect(depois).toContainText('Protocolos Sicoordop: 1 de 2 dia(s)');
 
+  // Operação que não precisa de efetivo: marca a caixa, o item conta como feito e o pedido não abre.
+  await depois.getByLabel('Não há necessidade de efetivo').check();
+  await expect(depois).toContainText('2/5');
+  await expect(depois.getByLabel('Solicitação de efetivo')).toBeChecked();
+  await expect(depois.getByLabel('Solicitação de efetivo')).toBeDisabled();
+  await expect(depois.getByRole('form', { name: 'Solicitação de efetivo' })).toHaveCount(0);
+  expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
+  await expect.poll(async () => (await admin.doc(`operacoes/${numero}`).get()).data()?.semEfetivo).toBe(true);
+  await page.reload();
+  await expect(depois.getByLabel('Não há necessidade de efetivo')).toBeChecked();
+  await depois.getByLabel('Não há necessidade de efetivo').uncheck();
+  await expect(depois).toContainText('1/5');
+  await expect(depois.getByLabel('Solicitação de efetivo')).toBeEnabled();
+  await expect.poll(async () => (await admin.doc(`operacoes/${numero}`).get()).data()?.efetivoOk).toBe(false);
+
   await depois.getByRole('button', { name: 'Concluir operação' }).click();
   await expect(depois).toContainText('Ainda faltam 4 item(ns).');
   await depois.getByRole('button', { name: 'Confirmar conclusão' }).click();

@@ -44,6 +44,14 @@ describe('Checklist Operações', () => {
     expect(diasDaOperacao('2026-01-01', '2026-12-31')).toHaveLength(60);
   });
 
+  test('operação sem necessidade de efetivo: o item de efetivo conta como feito', () => {
+    expect(checklistVazio().semEfetivo).toBe(false);
+    const c = lerChecklist({ semEfetivo: true, efetivoOk: true });
+    expect(c.semEfetivo).toBe(true);
+    expect(progresso(c)).toEqual({ feitos: 1, total: 5 });
+    expect(lerChecklist({ semEfetivo: 'sim' as unknown as boolean }).semEfetivo).toBe(false);
+  });
+
   test('lê o checklist do banco com valores padrão e conta o andamento', () => {
     expect(lerChecklist(undefined)).toEqual(checklistVazio());
     const c = lerChecklist({ osOk: true, mapaForcaOk: true, protocolos: { '2026-11-20': '123' } });
