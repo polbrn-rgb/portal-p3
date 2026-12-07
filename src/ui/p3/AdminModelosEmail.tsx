@@ -214,12 +214,12 @@ function ContatosEmail({ db }: { db: Firestore }) {
           {mensagem}
         </p>
       )}
-      {novo && <FormContato key={editando.id} inicial={editando} outros={lista} aoSalvar={salvar} aoCancelar={() => setEditando(null)} />}
+      {novo && <FormContato key={editando.id} inicial={editando} aoSalvar={salvar} aoCancelar={() => setEditando(null)} />}
       <ul className="lista-modelos">
         {lista.map((c) =>
           editando?.id === c.id ? (
             <li key={c.id}>
-              <FormContato inicial={c} outros={lista.filter((x) => x.id !== c.id)} aoSalvar={salvar} aoCancelar={() => setEditando(null)} />
+              <FormContato inicial={c} aoSalvar={salvar} aoCancelar={() => setEditando(null)} />
             </li>
           ) : (
             <li key={c.id} className="item-modelo item-contato">
@@ -242,14 +242,14 @@ function ContatosEmail({ db }: { db: Firestore }) {
   );
 }
 
-function FormContato(p: { inicial: ContatoEmail; outros: ContatoEmail[]; aoSalvar: (c: ContatoEmail) => Promise<void>; aoCancelar: () => void }) {
+function FormContato(p: { inicial: ContatoEmail; aoSalvar: (c: ContatoEmail) => Promise<void>; aoCancelar: () => void }) {
   const [c, setC] = useState(p.inicial);
   const [erros, setErros] = useState<ErrosContato>({});
   const [salvando, setSalvando] = useState(false);
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
-    const encontrados = validarContato(c, p.outros);
+    const encontrados = validarContato(c);
     setErros(encontrados);
     if (Object.keys(encontrados).length > 0) return;
     setSalvando(true);
