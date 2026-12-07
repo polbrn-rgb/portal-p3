@@ -100,6 +100,7 @@ describe('e-mail que chegou', () => {
     ];
     expect(paraDaResposta('CPA M-11 – Seção  Operacional', contatos)).toBe('cpam11secop@policiamilitar.sp.gov.br');
     expect(paraDaResposta('fulano de tal', contatos)).toBe('fulano@policiamilitar.sp.gov.br');
+    expect(paraDaResposta('Cmts de Cia', [{ nome: 'Cmts de Cia', email: 'a@x.com; b@y.com' }])).toBe('a@x.com, b@y.com');
     // Endereço no "De:" vale mais que o cadastro; nome desconhecido fica vazio para preencher à mão.
     expect(paraDaResposta('Fulano de Tal <outro@pm.sp.gov.br>', contatos)).toBe('outro@pm.sp.gov.br');
     expect(paraDaResposta('Beltrano', contatos)).toBe('');

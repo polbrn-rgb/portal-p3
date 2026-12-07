@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { adicionarEndereco, contatosDe, normalizarContato, validarContato } from '../../src/domain/contatoEmail';
+import { adicionarEndereco, contatosDe, emailsDoContato, normalizarContato, validarContato } from '../../src/domain/contatoEmail';
 
 describe('e-mails cadastrados', () => {
   const cpa = { id: 'a', nome: 'CPA M-11', email: 'cpam11@policiamilitar.sp.gov.br' };
@@ -24,5 +24,19 @@ describe('e-mails cadastrados', () => {
     expect(adicionarEndereco('b@y.com', 'a@x.com')).toBe('b@y.com, a@x.com');
     expect(adicionarEndereco('b@y.com, ', 'a@x.com')).toBe('b@y.com, a@x.com');
     expect(adicionarEndereco('A@x.com; b@y.com', 'a@x.com')).toBe('A@x.com; b@y.com');
+  });
+
+  test('vários e-mails no mesmo cadastro, separados por ";"', () => {
+    const grupo = { id: 'g', nome: 'Cmts de Cia', email: ' A@x.com ;b@y.com; ; a@x.com ' };
+    expect(emailsDoContato(grupo)).toEqual(['a@x.com', 'b@y.com']);
+    expect(validarContato(grupo)).toEqual({});
+    expect(normalizarContato(grupo).email).toBe('a@x.com; b@y.com');
+    expect(validarContato({ nome: 'X', email: 'a@x.com; b@pm' })).toEqual({ email: 'E-mail inválido: b@pm (confira o @ e o domínio).' });
+    expect(validarContato({ nome: 'X', email: 'z@x.com; ' + cpa.email }, [cpa])).toEqual({ email: `Este e-mail já está cadastrado: ${cpa.email}.` });
+    // Um e-mail que já está dentro de um cadastro com vários também conta como repetido.
+    expect(validarContato({ nome: 'X', email: 'B@y.com' }, [normalizarContato(grupo)])).toHaveProperty('email', 'Este e-mail já está cadastrado.');
+    // Escolher da lista: entram todos, sem repetir o que já está no campo.
+    expect(adicionarEndereco('', 'a@x.com; b@y.com')).toBe('a@x.com, b@y.com');
+    expect(adicionarEndereco('b@y.com', 'a@x.com; b@y.com')).toBe('b@y.com, a@x.com');
   });
 });

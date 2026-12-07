@@ -263,8 +263,18 @@ function FormContato(p: { inicial: ContatoEmail; outros: ContatoEmail[]; aoSalva
         <input type="text" maxLength={LIMITE_NOME_CONTATO} value={c.nome} placeholder="CPA M-11 - Seção Operacional" onChange={(e) => setC({ ...c, nome: e.target.value })} />
       </Campo>
       <Campo rotulo="E-mail" obrigatorio erro={erros.email}>
-        <input type="email" inputMode="email" autoComplete="off" value={c.email} onChange={(e) => setC({ ...c, email: e.target.value })} />
+        <input
+          type="text"
+          inputMode="email"
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          value={c.email}
+          placeholder="um@pm.sp.gov.br; outro@pm.sp.gov.br"
+          onChange={(e) => setC({ ...c, email: e.target.value })}
+        />
       </Campo>
+      <p className="pendente-detalhe">Mais de um e-mail: separe com ponto e vírgula (;). Ao escolher este nome na lista, todos entram juntos.</p>
       <div className="acoes-linha">
         <button className="botao destaque" type="submit" disabled={salvando}>
           {salvando ? 'Salvando…' : 'Salvar e-mail'}

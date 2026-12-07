@@ -18,26 +18,37 @@ export function contatosDe(dados: unknown): ContatoEmail[] {
 
 export type ErrosContato = Partial<Record<'nome' | 'email', string>>;
 
+/** Os endereços de um cadastro: um ou vários, separados por ";" (vírgula e espaço também valem). */
+export function emailsDoContato(c: Pick<ContatoEmail, 'email'>): string[] {
+  return listaEmails(c.email);
+}
+
 export function validarContato(c: Pick<ContatoEmail, 'nome' | 'email'>, outros: readonly ContatoEmail[] = []): ErrosContato {
   const e: ErrosContato = {};
   const nome = c.nome.trim();
-  const email = c.email.trim().toLowerCase();
+  const emails = emailsDoContato(c);
   if (!nome) e.nome = 'Informe o nome (ex.: CPA M-11 - Seção Operacional).';
   else if (nome.length > LIMITE_NOME_CONTATO) e.nome = `Até ${LIMITE_NOME_CONTATO} caracteres.`;
-  if (!email) e.email = 'Informe o e-mail.';
-  else if (!emailValido(email)) e.email = 'E-mail inválido (confira o @ e o domínio).';
-  else if (outros.some((o) => o.email.toLowerCase() === email)) e.email = 'Este e-mail já está cadastrado.';
+  const invalido = emails.find((x) => !emailValido(x));
+  const jaCadastrados = new Set(outros.flatMap(emailsDoContato));
+  const repetido = emails.find((x) => jaCadastrados.has(x));
+  if (!emails.length) e.email = 'Informe o e-mail.';
+  else if (invalido) e.email = emails.length > 1 ? `E-mail inválido: ${invalido} (confira o @ e o domínio).` : 'E-mail inválido (confira o @ e o domínio).';
+  else if (repetido) e.email = emails.length > 1 ? `Este e-mail já está cadastrado: ${repetido}.` : 'Este e-mail já está cadastrado.';
   return e;
 }
 
-/** Limpa para gravar: nome sem espaços sobrando, e-mail em minúsculas. */
+/** Limpa para gravar: nome sem espaços sobrando, e-mails em minúsculas, sem repetir, separados por "; ". */
 export function normalizarContato(c: ContatoEmail): ContatoEmail {
-  return { id: c.id, nome: c.nome.trim(), email: c.email.trim().toLowerCase() };
+  return { id: c.id, nome: c.nome.trim(), email: emailsDoContato(c).join('; ') };
 }
 
-/** Põe o endereço escolhido no campo (separado por vírgula), sem repetir o que já está lá. */
+/** Põe o(s) endereço(s) escolhido(s) no campo (separados por vírgula), sem repetir o que já está lá. */
 export function adicionarEndereco(texto: string, email: string): string {
-  const atual = texto.trim().replace(/[,;\s]+$/, '');
-  if (listaEmails(atual).includes(email.toLowerCase())) return atual;
-  return atual ? `${atual}, ${email}` : email;
+  let atual = texto.trim().replace(/[,;\s]+$/, '');
+  for (const novo of listaEmails(email)) {
+    if (listaEmails(atual).includes(novo)) continue;
+    atual = atual ? `${atual}, ${novo}` : novo;
+  }
+  return atual;
 }
