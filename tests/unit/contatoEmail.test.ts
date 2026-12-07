@@ -9,7 +9,6 @@ describe('e-mails cadastrados', () => {
     expect(validarContato({ nome: ' ', email: '' })).toEqual({ nome: expect.any(String), email: 'Informe o e-mail.' });
     expect(validarContato({ nome: 'X', email: 'cpa@pm' })).toHaveProperty('email', 'E-mail inválido (confira o @ e o domínio).');
     expect(validarContato({ nome: 'X', email: 'cpa pm@x.com' })).toHaveProperty('email');
-    expect(validarContato({ nome: 'X', email: ' CPAM11@policiamilitar.sp.gov.br ' }, [cpa])).toHaveProperty('email', 'Este e-mail já está cadastrado.');
   });
 
   test('grava limpo (e-mail em minúsculas) e lê em ordem alfabética, ignorando item quebrado', () => {
@@ -32,9 +31,9 @@ describe('e-mails cadastrados', () => {
     expect(validarContato(grupo)).toEqual({});
     expect(normalizarContato(grupo).email).toBe('a@x.com; b@y.com');
     expect(validarContato({ nome: 'X', email: 'a@x.com; b@pm' })).toEqual({ email: 'E-mail inválido: b@pm (confira o @ e o domínio).' });
-    expect(validarContato({ nome: 'X', email: 'z@x.com; ' + cpa.email }, [cpa])).toEqual({ email: `Este e-mail já está cadastrado: ${cpa.email}.` });
-    // Um e-mail que já está dentro de um cadastro com vários também conta como repetido.
-    expect(validarContato({ nome: 'X', email: 'B@y.com' }, [normalizarContato(grupo)])).toHaveProperty('email', 'Este e-mail já está cadastrado.');
+    // O mesmo e-mail pode estar em mais de um cadastro (grupos com os mesmos endereços).
+    expect(validarContato({ nome: 'X', email: 'z@x.com; ' + cpa.email })).toEqual({});
+    expect(validarContato({ nome: 'X', email: ' CPAM11@policiamilitar.sp.gov.br ' })).toEqual({});
     // Escolher da lista: entram todos, sem repetir o que já está no campo.
     expect(adicionarEndereco('', 'a@x.com; b@y.com')).toBe('a@x.com, b@y.com');
     expect(adicionarEndereco('b@y.com', 'a@x.com; b@y.com')).toBe('b@y.com, a@x.com');

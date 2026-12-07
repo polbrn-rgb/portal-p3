@@ -237,25 +237,18 @@ test('Administrador cadastra e-mails; no e-mail a pessoa escolhe da lista ou esc
   await expect(cadastro.locator('.item-contato', { hasText: nome })).toContainText(endereco);
   expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
 
-  // Repetido não entra.
-  await cadastro.getByRole('button', { name: '+ Novo e-mail' }).click();
-  await cadastro.getByLabel(/^Nome/).fill(`${nome} 2`);
-  await cadastro.getByLabel(/^E-mail/).fill(endereco);
-  await cadastro.getByRole('button', { name: 'Salvar e-mail' }).click();
-  await expect(cadastro.getByText('Este e-mail já está cadastrado.')).toBeVisible();
-  await cadastro.getByRole('button', { name: 'Cancelar' }).click();
-
   // Vários e-mails de uma vez, separados por ";": um com erro avisa qual é; depois salva todos no mesmo cadastro.
+  // O e-mail que já está em outro cadastro também entra (grupos podem repetir endereços).
   await cadastro.getByRole('button', { name: '+ Novo e-mail' }).click();
   await cadastro.getByLabel(/^Nome/).fill(grupo);
   await cadastro.getByLabel(/^E-mail/).fill(`${g1}; sem-dominio@pm`);
   await cadastro.getByRole('button', { name: 'Salvar e-mail' }).click();
   await expect(cadastro.getByText('E-mail inválido: sem-dominio@pm (confira o @ e o domínio).')).toBeVisible();
-  await cadastro.getByLabel(/^E-mail/).fill(`${g1};${g2.toUpperCase()} ;`);
+  await cadastro.getByLabel(/^E-mail/).fill(`${g1};${g2.toUpperCase()} ;${endereco}`);
   expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
   await cadastro.getByRole('button', { name: 'Salvar e-mail' }).click();
   await expect(cadastro.getByRole('status')).toHaveText('E-mail salvo.');
-  await expect(cadastro.locator('.item-contato', { hasText: grupo })).toContainText(`${g1}; ${g2}`);
+  await expect(cadastro.locator('.item-contato', { hasText: grupo })).toContainText(`${g1}; ${g2}; ${endereco}`);
 
   // No Numerador: escreve um à mão e acrescenta o cadastrado.
   await page.evaluate(() => (window.location.hash = '#/nova'));
@@ -271,7 +264,7 @@ test('Administrador cadastra e-mails; no e-mail a pessoa escolhe da lista ou esc
   await compor.getByLabel('Adicionar ao Cc um e-mail cadastrado').selectOption(endereco);
   await expect(compor.getByLabel(/^Cc/)).toHaveValue(endereco);
   // Cadastro com vários e-mails: escolher o nome põe todos.
-  await compor.getByLabel('Adicionar ao Cc um e-mail cadastrado').selectOption({ label: `${grupo} (${g1}; ${g2})` });
+  await compor.getByLabel('Adicionar ao Cc um e-mail cadastrado').selectOption({ label: `${grupo} (${g1}; ${g2}; ${endereco})` });
   await expect(compor.getByLabel(/^Cc/)).toHaveValue(`${endereco}, ${g1}, ${g2}`);
   expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
 

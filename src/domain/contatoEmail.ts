@@ -23,18 +23,19 @@ export function emailsDoContato(c: Pick<ContatoEmail, 'email'>): string[] {
   return listaEmails(c.email);
 }
 
-export function validarContato(c: Pick<ContatoEmail, 'nome' | 'email'>, outros: readonly ContatoEmail[] = []): ErrosContato {
+/**
+ * Confere o cadastro. O mesmo e-mail pode estar em mais de um cadastro (grupos diferentes com os mesmos endereços);
+ * dentro de um mesmo cadastro, o repetido é só tirado ao gravar.
+ */
+export function validarContato(c: Pick<ContatoEmail, 'nome' | 'email'>): ErrosContato {
   const e: ErrosContato = {};
   const nome = c.nome.trim();
   const emails = emailsDoContato(c);
   if (!nome) e.nome = 'Informe o nome (ex.: CPA M-11 - Seção Operacional).';
   else if (nome.length > LIMITE_NOME_CONTATO) e.nome = `Até ${LIMITE_NOME_CONTATO} caracteres.`;
   const invalido = emails.find((x) => !emailValido(x));
-  const jaCadastrados = new Set(outros.flatMap(emailsDoContato));
-  const repetido = emails.find((x) => jaCadastrados.has(x));
   if (!emails.length) e.email = 'Informe o e-mail.';
   else if (invalido) e.email = emails.length > 1 ? `E-mail inválido: ${invalido} (confira o @ e o domínio).` : 'E-mail inválido (confira o @ e o domínio).';
-  else if (repetido) e.email = emails.length > 1 ? `Este e-mail já está cadastrado: ${repetido}.` : 'Este e-mail já está cadastrado.';
   return e;
 }
 
