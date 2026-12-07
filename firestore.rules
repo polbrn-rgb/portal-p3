@@ -215,11 +215,12 @@ service cloud.firestore {
 
     // Configuração que o motor lê (publicada pelo portal da P/3).
     // config/listas (opções do numerador), config/producaoDocs (início do pré-preenchimento pela produção)
-    // config/modelosEmail (textos prontos dos e-mails do Numerador) e config/contatosEmail (e-mails cadastrados)
+    // config/modelosEmail (textos prontos dos e-mails do Numerador), config/contatosEmail (e-mails cadastrados) e
+    // config/emailsBloqueados (remetentes que não entram nas Demandas Pendentes)
     // a P/3 só lê: quem muda é o Administrador. O início do pré-preenchimento todos os logados leem.
     match /config/{id} {
       allow read: if ehP3() || (id == 'producaoDocs' && logado());
-      allow write: if ehP3() && id != 'listas' && id != 'producaoDocs' && id != 'modelosEmail' && id != 'contatosEmail';
+      allow write: if ehP3() && id != 'listas' && id != 'producaoDocs' && id != 'modelosEmail' && id != 'contatosEmail' && id != 'emailsBloqueados';
     }
 
     // Arquivos (PDF) guardados em partes: a P/3 envia; a P/3 e as Cias baixam. Não se altera depois de enviado;

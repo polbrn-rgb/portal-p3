@@ -53,7 +53,7 @@ export function ListaPendentes({ pendentes }: { pendentes: AoVivo<Pendente[]> })
         </div>
       </div>
       <p className="ajuda-pendentes">
-        E-mails encaminhados pela caixa funcional entram aqui sozinhos. Dê destino para gerar o número no Numerador.
+        E-mails recebidos no Gmail do portal entram aqui sozinhos (menos os bloqueados no Administrador). Dê destino para gerar o número no Numerador.
       </p>
 
       {(aviso || descartada) && (

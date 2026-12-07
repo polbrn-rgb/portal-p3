@@ -15,6 +15,7 @@ import {
 import type { DadosDemanda } from '../domain/demanda';
 import { hojeISO } from '../domain/datas';
 import { contatosDe, normalizarContato, type ContatoEmail } from '../domain/contatoEmail';
+import { bloqueadosDe } from '../domain/emailBloqueado';
 import { aplicarModelo, assuntoDoEmail, modelosDe, trocarNumeroProvisorio, type ModeloEmail, type ModoEmail } from '../domain/modeloEmail';
 import {
   CID_CHEFE,
@@ -244,6 +245,22 @@ export async function alterarContatosEmail(db: Firestore, mudar: (atual: Contato
   await runTransaction(db, async (tx) => {
     const s = await tx.get(ref);
     const itens = mudar(contatosDe(s.exists() ? s.data() : undefined)).map(normalizarContato);
+    tx.set(ref, { itens, atualizadoEm: serverTimestamp() });
+  });
+}
+
+// ---------- E-mails bloqueados (config/emailsBloqueados): o Administrador grava; o motor lê ----------
+
+export function observarEmailsBloqueados(db: Firestore, ok: (l: string[]) => void, erro: (e: Error) => void): () => void {
+  return onSnapshot(doc(db, 'config', 'emailsBloqueados'), (s) => ok(bloqueadosDe(s.exists() ? s.data() : undefined)), erro);
+}
+
+/** Muda a lista a partir do que está no banco agora (dois Administradores ao mesmo tempo não se apagam). */
+export async function alterarEmailsBloqueados(db: Firestore, mudar: (atual: string[]) => string[]): Promise<void> {
+  const ref = doc(db, 'config', 'emailsBloqueados');
+  await runTransaction(db, async (tx) => {
+    const s = await tx.get(ref);
+    const itens = bloqueadosDe({ itens: mudar(bloqueadosDe(s.exists() ? s.data() : undefined)) });
     tx.set(ref, { itens, atualizadoEm: serverTimestamp() });
   });
 }

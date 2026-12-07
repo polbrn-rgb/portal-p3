@@ -57,14 +57,21 @@ só o gatilho de 10 minutos.
 última rodada). No portal, dentro da demanda, o bloco
 **Agenda e pasta** mostra ⏳ enquanto espera e ✅ quando o evento foi criado, com o botão **Abrir pasta CFP**.
 
-## E-mails do funcional → aba Demandas Pendentes
+## E-mails recebidos → aba Demandas Pendentes
 
-A cada rodada o motor procura no Gmail da P/3 os e-mails **encaminhados pela caixa funcional**
-(`EMAIL_FUNCIONAL` no `CONFIG_P3`, hoje `8bpmmp3@policiamilitar.sp.gov.br`). Cada um vira um item
-na aba **Demandas Pendentes** do portal, com assunto, quem mandou o original, texto e anexos.
-E-mails de qualquer outro endereço são ignorados.
+A cada rodada o motor procura no Gmail da P/3 (o do portal) **todo e-mail recebido**, de qualquer remetente. Cada um
+vira um item na aba **Demandas Pendentes** do portal, com assunto, quem mandou, texto e anexos. Não entram:
+
+- os e-mails que o próprio portal mandou (`EMAIL_PORTAL`, hoje `8bpmmp3@gmail.com`);
+- os avisos automáticos de `REMETENTES_IGNORADOS` no `CONFIG_P3` (link de "Esqueci a senha", alertas da conta
+  Google, falhas do motor, e-mail que voltou);
+- os remetentes bloqueados na aba **Administrador → E-mails bloqueados** do portal (endereço inteiro ou `@dominio`
+  para o domínio todo; vale também para quem mandou o original de um e-mail encaminhado pela funcional).
+
+Nos e-mails **encaminhados pela caixa funcional** (`EMAIL_FUNCIONAL`, hoje `8bpmmp3@policiamilitar.sp.gov.br`), "quem
+mandou" é o "De:" do texto encaminhado.
 As cópias que o próprio portal manda para a funcional também são ignoradas: não voltam para a aba. Vale quando o "De:"
-do texto encaminhado tem o endereço `EMAIL_PORTAL` (hoje `8bpmmp3@gmail.com`, em qualquer formato, inclusive `mailto:`)
+do texto encaminhado tem o endereço `EMAIL_PORTAL` (em qualquer formato, inclusive `mailto:`)
 ou só o nome com que o portal envia (`NOME_PORTAL`). Sem "De:" com endereço (Outlook que escreve só o nome, ou e-mail
 encaminhado como anexo), o motor confere no Gmail da P/3 se ele mandou, nos últimos 14 dias, um e-mail com o mesmo
 assunto para a funcional (Para ou Cc). Resposta de outra pessoa ("RES:") continua entrando.
