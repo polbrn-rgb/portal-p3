@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { getApps, initializeApp } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { entrar, irPara, sobraLateral } from './ajuda';
 import { SENHA_TESTE } from './dados';
 
@@ -160,6 +160,36 @@ test('Administrador cria um modelo e ele aparece na caixa "Modelo" do Numerador'
   await page.locator('.item-modelo', { hasText: nome }).getByRole('button', { name: 'Excluir' }).click();
   await expect(page.getByRole('status')).toHaveText('Modelo excluído.');
   await expect(page.getByText(nome)).toHaveCount(0);
+});
+
+test('responder: "De:" só com o nome (Outlook da PM) usa o e-mail cadastrado com esse nome', async ({ page }, info) => {
+  await assinaturas();
+  const marca = `${info.project.name}${Date.now()}`;
+  const contato = { id: `e2e-de-${marca}`, nome: `CPA/M-11 - Seção Operacional ${marca}`, email: `secop.${marca}@policiamilitar.sp.gov.br` };
+  await admin().doc('config/contatosEmail').set({ itens: FieldValue.arrayUnion(contato) }, { merge: true });
+  const id = `email_e2eDe${marca}`;
+  await admin().doc(`caixaEntrada/${id}`).set({
+    tipo: 'email',
+    status: 'pendente',
+    dataEntrada: '2026-03-10',
+    recebidoEm: new Date().toISOString(),
+    assunto: `Pedido ${marca}`,
+    texto: 'Solicito apoio.',
+    remetente: `CPA M-11 – Seção Operacional ${marca}`,
+    linkGmail: '',
+    anexos: [],
+  });
+  try {
+    await entrar(page, 'p3', SENHA_TESTE);
+    await page.evaluate((i) => (window.location.hash = `#/destinar/${i}`), id);
+    await page.getByRole('group', { name: 'E-mail', exact: true }).getByRole('button', { name: /Responder e-mail/ }).click();
+    const compor = page.getByRole('group', { name: 'Responder e-mail' });
+    await expect(compor.getByLabel(/^Para/)).toHaveValue(contato.email);
+    expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
+  } finally {
+    await admin().doc('config/contatosEmail').update({ itens: FieldValue.arrayRemove(contato) });
+    await admin().doc(`caixaEntrada/${id}`).delete();
+  }
 });
 
 test('Administrador cadastra e-mails; no e-mail a pessoa escolhe da lista ou escreve à mão', async ({ page }, info) => {
