@@ -103,10 +103,32 @@ export function gmailIdDaPendente(p?: Pick<Pendente, 'id' | 'tipo'> | null): str
   return p.id.slice('email_'.length);
 }
 
-/** "Fulano <fulano@pm.sp.gov.br>" -> "fulano@pm.sp.gov.br" (vira o Para da resposta). */
+/** "Fulano <fulano@pm.sp.gov.br>" ou "Fulano [mailto:fulano@pm.sp.gov.br]" -> "fulano@pm.sp.gov.br" (vira o Para da resposta). */
 export function enderecoDoRemetente(remetente?: string): string {
-  const m = /[^\s<>"'(),;:]+@[^\s<>"'(),;:]+\.[^\s<>"'(),;:]+/.exec(remetente ?? '');
+  const m = /[^\s<>"'(),;:[\]]+@[^\s<>"'(),;:[\]]+\.[^\s<>"'(),;:[\]]+/.exec(remetente ?? '');
   return m ? m[0].toLowerCase() : '';
+}
+
+/** Nome para comparar: sem acento, sem pontuação, minúsculo ("CPA/M-11 – SecOp" = "cpa m 11 secop"). */
+function nomeComparavel(nome: string): string {
+  return nome
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+/**
+ * Para da resposta. O Outlook da PM costuma escrever só o nome no "De:" (sem o endereço):
+ * aí vale o e-mail cadastrado pelo Administrador com o mesmo nome. Sem nada, fica vazio para preencher à mão.
+ */
+export function paraDaResposta(remetente: string | undefined, contatos: readonly { nome: string; email: string }[]): string {
+  const endereco = enderecoDoRemetente(remetente);
+  if (endereco) return endereco;
+  const nome = nomeComparavel(remetente ?? '');
+  if (!nome) return '';
+  return contatos.find((c) => nomeComparavel(c.nome) === nome)?.email.trim().toLowerCase() ?? '';
 }
 
 /** "OFÍCIO Nº 8BPMM-2219/03/26 - Policiamento do evento" */

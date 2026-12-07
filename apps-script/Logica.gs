@@ -4,7 +4,7 @@
  */
 
 /** Tem que ser igual ao VERSAO_MOTOR do Motor.gs (o diagnóstico confere: cole sempre os dois juntos). */
-var VERSAO_LOGICA = '2026-12-01';
+var VERSAO_LOGICA = '2026-12-07';
 
 var SIGLAS_P3 = {
   TODAS: 'TODAS', '1cia': '1ª CIA', '2cia': '2ª CIA', '3cia': '3ª CIA', '4cia': '4ª CIA', '5cia': '5ª CIA',
@@ -141,6 +141,15 @@ function limparAssunto(assunto) {
 function remetenteOriginal(corpo) {
   var m = /^[ \t>*]*(?:De|From)[ \t*]*:[ \t*]*(.+)$/im.exec(String(corpo || ''));
   return m ? m[1].replace(/\*/g, '').trim() : '';
+}
+
+/**
+ * Cópia de e-mail que o próprio portal mandou (de 8bpmmp3@gmail.com para a funcional) e que a funcional devolveu:
+ * o "De:" do texto encaminhado é o endereço do portal. Não entra na aba Demandas Pendentes.
+ */
+function ehCopiaDoPortal(corpo, portal) {
+  var alvo = String(portal || '').trim().toLowerCase();
+  return !!alvo && enderecoEmail(remetenteOriginal(corpo)) === alvo;
 }
 
 var LIMITE_TEXTO_EMAIL = 20000;

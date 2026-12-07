@@ -22,6 +22,7 @@ import {
   modelosDoModo,
   MODOS_EMAIL,
   numeroProvisorio,
+  paraDaResposta,
   preencherDoModelo,
   type TextoEmail,
   ROTULO_MODO,
@@ -86,6 +87,7 @@ export function EmailDemanda(p: Props) {
     (ok, erro) => (p.demanda.numero ? observarEmails(db, 'numerador', String(p.demanda.numero), ok, erro) : (ok([]), () => undefined)),
     [p.demanda.numero],
   );
+  const contatos = useContatosEmail();
   const [pendente, setPendente] = useState<Pendente | null>(p.pendente ?? null);
   useEffect(() => {
     if (p.pendente || !p.pendenteId?.startsWith('email_')) return;
@@ -98,6 +100,15 @@ export function EmailDemanda(p: Props) {
       vivo = false;
     };
   }, [p.pendente, p.pendenteId]);
+
+  // A lista de e-mails cadastrados pode chegar depois do clique em Responder: completa o Para se ainda estiver vazio.
+  const remetente = pendente?.remetente;
+  const aoMudar = p.aoMudar;
+  useEffect(() => {
+    // Só quando o "De:" não tem endereço (com endereço o Para já sai certo no clique; apagar à mão continua valendo).
+    const para = enderecoDoRemetente(remetente) ? '' : paraDaResposta(remetente, contatos);
+    if (para) aoMudar((a) => (a?.modo === 'responder' && !a.dados.para ? { ...a, dados: { ...a.dados, para } } : a));
+  }, [contatos, remetente, aoMudar]);
 
   const doEmail = pendente?.tipo === 'email';
   const modos = MODOS_EMAIL.filter((m) => m === 'novo' || doEmail);
@@ -112,7 +123,7 @@ export function EmailDemanda(p: Props) {
       fonte: modelo ? { ao: modelo.ao, corpo: modelo.corpo } : null,
       preenchido: { ao: '', corpo: '' },
       dados: {
-        para: modo === 'responder' ? enderecoDoRemetente(pendente?.remetente) : '',
+        para: modo === 'responder' ? paraDaResposta(pendente?.remetente, contatos) : '',
         cc: EMAIL_FUNCIONAL,
         ao: '',
         assunto: '',

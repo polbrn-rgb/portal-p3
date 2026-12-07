@@ -63,6 +63,8 @@ A cada rodada o motor procura no Gmail da P/3 os e-mails **encaminhados pela cai
 (`EMAIL_FUNCIONAL` no `CONFIG_P3`, hoje `8bpmmp3@policiamilitar.sp.gov.br`). Cada um vira um item
 na aba **Demandas Pendentes** do portal, com assunto, quem mandou o original, texto e anexos.
 E-mails de qualquer outro endereço são ignorados.
+As cópias que o próprio portal manda para a funcional (o "De:" do texto encaminhado é `EMAIL_PORTAL`, hoje
+`8bpmmp3@gmail.com`) também são ignoradas: não voltam para a aba.
 
 - Os anexos são salvos na pasta **Portal P3 - Anexos** do Drive (criada sozinha na primeira vez).
 - O e-mail recebe a etiqueta **Portal P3** no Gmail. Mesmo sem ela, o mesmo e-mail nunca entra duas vezes.
@@ -249,6 +251,9 @@ código, mas não troca o gatilho: sem esse passo ele continua rodando a cada 5 
 No formulário da demanda a P/3 pode montar um e-mail (Responder / Encaminhar só aparecem se a demanda veio de e-mail).
 Ao salvar, o portal põe o pedido na mesma fila do atalho do EAP (`emails/{id}`, `atalho: "numerador"`) com o cabeçalho
 "TIPO DE SAÍDA Nº 8BPMM-nº/03/AA" e o assunto = Demanda (resumo). O motor envia pelo Gmail da P/3 com as assinaturas.
+- **Responder** já vem com o **Para** = quem mandou o original (o "De:" do e-mail encaminhado). Quando o Outlook da PM
+  escreve só o nome, sem o endereço, vale o e-mail cadastrado em Administrador → Modelos de e-mail → **E-mails
+  cadastrados** com o mesmo nome (sem diferença de acento, maiúscula ou pontuação). Sem cadastro, fica vazio.
 - **Encaminhar** leva também os anexos do e-mail original (busca a mensagem no Gmail pelo id guardado na pendente).
 - Diferente do EAP, o e-mail do Numerador **não conclui** a demanda.
 - Os textos prontos ficam em Administrador → **Modelos de e-mail** (`config/modelosEmail`).

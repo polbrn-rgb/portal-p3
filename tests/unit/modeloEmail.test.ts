@@ -9,6 +9,7 @@ import {
   modelosDoModo,
   modelosPadrao,
   numeroProvisorio,
+  paraDaResposta,
   preencherDoModelo,
   trocarNumeroProvisorio,
   validarModelo,
@@ -89,6 +90,20 @@ describe('e-mail que chegou', () => {
     expect(enderecoDoRemetente('cpam11@policiamilitar.sp.gov.br')).toBe('cpam11@policiamilitar.sp.gov.br');
     expect(enderecoDoRemetente('Fulano de Tal')).toBe('');
     expect(enderecoDoRemetente(undefined)).toBe('');
+    expect(enderecoDoRemetente('Fulano [mailto:Fulano@policiamilitar.sp.gov.br]')).toBe('fulano@policiamilitar.sp.gov.br');
+  });
+
+  test('De: só com o nome (Outlook da PM): usa o e-mail cadastrado com o mesmo nome', () => {
+    const contatos = [
+      { nome: 'CPA/M-11 - Seção Operacional', email: 'cpam11secop@policiamilitar.sp.gov.br' },
+      { nome: 'Fulano de Tal', email: 'Fulano@policiamilitar.sp.gov.br' },
+    ];
+    expect(paraDaResposta('CPA M-11 – Seção  Operacional', contatos)).toBe('cpam11secop@policiamilitar.sp.gov.br');
+    expect(paraDaResposta('fulano de tal', contatos)).toBe('fulano@policiamilitar.sp.gov.br');
+    // Endereço no "De:" vale mais que o cadastro; nome desconhecido fica vazio para preencher à mão.
+    expect(paraDaResposta('Fulano de Tal <outro@pm.sp.gov.br>', contatos)).toBe('outro@pm.sp.gov.br');
+    expect(paraDaResposta('Beltrano', contatos)).toBe('');
+    expect(paraDaResposta(undefined, contatos)).toBe('');
   });
 });
 

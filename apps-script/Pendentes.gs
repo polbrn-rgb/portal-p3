@@ -22,6 +22,7 @@ function importarEmails_() {
   GmailApp.search(busca, 0, 50).forEach(function (conversa) {
     conversa.getMessages().forEach(function (msg) {
       if (msg.getDate().getTime() < desde || !ehDoFuncional(msg.getFrom(), CONFIG_P3.EMAIL_FUNCIONAL)) return;
+      if (ehCopiaDoPortal(msg.getPlainBody(), CONFIG_P3.EMAIL_PORTAL)) return;
       try {
         if (importarEmail_(msg, conversa)) novos++;
       } catch (e) {
