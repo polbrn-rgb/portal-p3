@@ -20,6 +20,7 @@ import { modelosPadrao, type ModeloEmail } from '../../src/domain/modeloEmail';
 import { hojeISO } from '../../src/domain/datas';
 import { demandaVazia } from '../../src/domain/demanda';
 import type { DadosEmail } from '../../src/domain/email';
+import { TIPOS_ANEXO_EMAIL } from '../../src/domain/anexoEmail';
 
 // Atalho de e-mail (EAP): código real no emulador, com as regras ligadas.
 let env: RulesTestEnvironment;
@@ -242,5 +243,20 @@ describe('E-mails cadastrados', () => {
     await assertFails(setDoc(doc(p3, 'config', 'contatosEmail'), { itens: [] }));
     const cia = como('conta-1cia', { perfil: 'unidade', unidade: '1cia' });
     await assertFails(getDoc(doc(cia, 'config', 'contatosEmail')));
+  });
+});
+
+describe('Anexos de e-mail (outros tipos além de PDF)', () => {
+  const cab = (tipo: string, tamanho = 2000) => ({ nome: 'anexo', tipo, tamanho, partes: 1, criadoEm: new Date() });
+
+  test('a P/3 guarda Word, Excel, PowerPoint, LibreOffice, imagem e TXT; o que não está na lista o banco barra', async () => {
+    for (const tipo of new Set(Object.values(TIPOS_ANEXO_EMAIL))) {
+      await assertSucceeds(setDoc(doc(p3, 'arquivos', `a-${tipo.replace(/\W/g, '')}`), cab(tipo)));
+    }
+    await assertFails(setDoc(doc(p3, 'arquivos', 'zip'), cab('application/zip')));
+    await assertFails(setDoc(doc(p3, 'arquivos', 'exe'), cab('application/x-msdownload')));
+    await assertFails(setDoc(doc(p3, 'arquivos', 'grande'), cab('application/pdf', 10 * 1024 * 1024 + 1)));
+    const cia = como('conta-1cia', { perfil: 'unidade', unidade: '1cia' });
+    await assertFails(setDoc(doc(cia, 'arquivos', 'cia'), cab('image/png')));
   });
 });

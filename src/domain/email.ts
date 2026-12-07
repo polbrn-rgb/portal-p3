@@ -28,7 +28,8 @@ export type DadosEmail = {
   anexarPlanilha: boolean;
 };
 
-export type AnexoEmail = { tipo: 'planilha'; id: string; nome: string } | { tipo: 'pdf'; id: string; nome: string };
+/** 'pdf' = pedidos antigos; 'arquivo' = qualquer anexo guardado no banco só até o e-mail sair (PDF, Word, Excel…). */
+export type AnexoEmail = { tipo: 'planilha'; id: string; nome: string } | { tipo: 'pdf' | 'arquivo'; id: string; nome: string };
 
 export type PedidoEmail = {
   atalho: AtalhoEmail;

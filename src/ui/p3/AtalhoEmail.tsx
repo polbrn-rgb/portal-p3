@@ -14,7 +14,8 @@ import {
   type EmailEnviado,
   type ErrosEmail,
 } from '../../domain/email';
-import { erroDoPdf } from '../../domain/pendente';
+import { erroDosAnexos } from '../../domain/anexoEmail';
+import { AnexosEmail } from './AnexosEmail';
 import { db } from '../../lib/firebase';
 import { desenharAssinatura } from '../../lib/assinatura';
 import { cutucarMotor } from '../../lib/motor';
@@ -86,8 +87,7 @@ function FormAtalho(
   }));
   const [erros, setErros] = useState<ErrosEmail>({});
   const contatos = useContatosEmail();
-  const [pdf, setPdf] = useState<File | null>(null);
-  const [erroPdf, setErroPdf] = useState('');
+  const [arquivos, setArquivos] = useState<File[]>([]);
   const [confirmar, setConfirmar] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [erroGeral, setErroGeral] = useState('');
@@ -140,12 +140,11 @@ function FormAtalho(
   function conferir(e: FormEvent) {
     e.preventDefault();
     const encontrados = validarEmail(dados);
-    const problemaPdf = erroDoPdf(pdf);
+    const problemaAnexos = erroDosAnexos(arquivos);
     setErros(encontrados);
-    setErroPdf(problemaPdf);
     const semImagem = !faltaAssinatura && (!imagens.chefe || !imagens.transmissor) ? 'Aguarde: desenhando as assinaturas…' : '';
     setErroGeral(faltaAssinatura || semImagem);
-    if (Object.keys(encontrados).length > 0 || problemaPdf || faltaAssinatura || semImagem) return;
+    if (Object.keys(encontrados).length > 0 || problemaAnexos || faltaAssinatura || semImagem) return;
     setConfirmar(true);
   }
 
@@ -161,7 +160,7 @@ function FormAtalho(
         demanda: p.demanda(dados.assunto.trim(), dados.transmissor, hoje),
         anexos,
         imagens,
-        pdf,
+        arquivos,
       });
       cutucarMotor();
       p.aoTerminar();
@@ -210,18 +209,13 @@ function FormAtalho(
             Planilha do EAP (Excel)
           </label>
         )}
-        <Campo rotulo="PDF (opcional, até 10 MB)" erro={erroPdf}>
-          <input
-            type="file"
-            accept="application/pdf,.pdf"
-            onChange={(e) => {
-              const f = e.target.files?.[0] ?? null;
-              setPdf(f);
-              setErroPdf(erroDoPdf(f));
-              setConfirmar(false);
-            }}
-          />
-        </Campo>
+        <AnexosEmail
+          arquivos={arquivos}
+          aoMudar={(lista) => {
+            setArquivos(lista);
+            setConfirmar(false);
+          }}
+        />
       </fieldset>
 
       <details className="previa-email" open>

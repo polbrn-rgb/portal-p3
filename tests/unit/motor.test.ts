@@ -17,7 +17,8 @@ type Motor = {
   ehDoFuncional: (de: string, funcional: string) => boolean;
   limparAssunto: (assunto: string) => string;
   remetenteOriginal: (corpo: string) => string;
-  ehCopiaDoPortal: (corpo: string, portal: string) => boolean;
+  copiaDoPortal: (corpo: string, portal: string, nomePortal: string) => 'sim' | 'nao' | 'talvez';
+  mesmoEnvio: (assunto: string, enviado: { assunto: string; para: string; cc: string }, funcional: string) => boolean;
   pendenteDoEmail: (m: Record<string, string>, anexos?: { nome: string; url: string }[]) => Record<string, unknown>;
   diasDaOperacao: (inicio: string, termino: string) => string[];
   camposDaPlanilha: (valores: unknown[][], linhaInicial?: number) => { linha: number; rotulo: string; grupo: string }[];
@@ -162,16 +163,35 @@ describe('e-mails do funcional para Demandas Pendentes (Apps Script)', () => {
 
   test('cópia que o próprio portal mandou para a funcional não volta para as pendentes', () => {
     const PORTAL = '8bpmmp3@gmail.com';
+    const NOME = 'P/3 - 8º BPM/M';
+    const c = (corpo: string) => motor.copiaDoPortal(corpo, PORTAL, NOME);
     const copia = 'Segue.\n\n________________________________\nDe: P/3 - 8º BPM/M <8BPMMP3@gmail.com>\nEnviado: segunda-feira\nPara: 8bpmmp3';
-    expect(motor.ehCopiaDoPortal(copia, PORTAL)).toBe(true);
-    expect(motor.ehCopiaDoPortal('---------- Forwarded message ---------\nFrom: *P/3 - 8º BPM/M* <8bpmmp3@gmail.com>', PORTAL)).toBe(true);
+    expect(c(copia)).toBe('sim');
+    expect(c('---------- Forwarded message ---------\nFrom: *P/3 - 8º BPM/M* <8bpmmp3@gmail.com>')).toBe('sim');
+    // Formatos do Outlook: mailto, colchetes, só o endereço, só o nome.
+    expect(c('De: P/3 - 8º BPM/M <mailto:8bpmmp3@gmail.com>')).toBe('sim');
+    expect(c('De: P/3 - 8º BPM/M [mailto:8bpmmp3@gmail.com]')).toBe('sim');
+    expect(c('De: 8bpmmp3@gmail.com')).toBe('sim');
+    expect(c('De: P/3 - 8º BPM/M\nEnviado: segunda')).toBe('sim');
+    expect(c('De: P/3 – 8° BPM/M')).toBe('sim');
     // Resposta de alguém a um e-mail do portal: o primeiro "De:" é de quem respondeu, então entra.
-    const resposta = 'Ciente.\n\nDe: CPA/M-11 <cpam11@policiamilitar.sp.gov.br>\nEnviado: terça\n\nDe: P/3 <8bpmmp3@gmail.com>';
-    expect(motor.ehCopiaDoPortal(resposta, PORTAL)).toBe(false);
-    // Contas das Cias (8bpmmp3+1cia@gmail.com) e e-mail sem cabeçalho continuam entrando.
-    expect(motor.ehCopiaDoPortal('De: 1ª Cia <8bpmmp3+1cia@gmail.com>', PORTAL)).toBe(false);
-    expect(motor.ehCopiaDoPortal('sem cabeçalho', PORTAL)).toBe(false);
-    expect(motor.ehCopiaDoPortal(copia, '')).toBe(false);
+    expect(c('Ciente.\n\nDe: CPA/M-11 <cpam11@policiamilitar.sp.gov.br>\nEnviado: terça\n\nDe: P/3 <8bpmmp3@gmail.com>')).toBe('nao');
+    // Contas das Cias (8bpmmp3+1cia@gmail.com) continuam entrando.
+    expect(c('De: 1ª Cia <8bpmmp3+1cia@gmail.com>')).toBe('nao');
+    // Sem "De:" com endereço (só o nome de outra pessoa, ou encaminhado como anexo): o motor confere pelo assunto.
+    expect(c('De: CPA/M-11 - SecOp\nEnviado: terça')).toBe('talvez');
+    expect(c('sem cabeçalho')).toBe('talvez');
+  });
+
+  test('confere pelo assunto se o Gmail da P/3 mandou o e-mail para a funcional', () => {
+    const F = '8bpmmp3@policiamilitar.sp.gov.br';
+    const enviado = { assunto: 'OFÍCIO Nº 8BPMM-001/03/27 - Escolta', para: 'cpam11@policiamilitar.sp.gov.br', cc: 'P3 <8BPMMP3@policiamilitar.sp.gov.br>' };
+    expect(motor.mesmoEnvio('ENC: OFÍCIO Nº 8BPMM-001/03/27 - Escolta', enviado, F)).toBe(true);
+    expect(motor.mesmoEnvio('OFÍCIO Nº 8BPMM-001/03/27 - Escolta', { ...enviado, cc: '', para: F }, F)).toBe(true);
+    // Resposta de outra pessoa (RES:) não é cópia; e-mail que não foi para a funcional também não.
+    expect(motor.mesmoEnvio('RES: OFÍCIO Nº 8BPMM-001/03/27 - Escolta', enviado, F)).toBe(false);
+    expect(motor.mesmoEnvio('ENC: OFÍCIO Nº 8BPMM-001/03/27 - Escolta', { ...enviado, cc: '' }, F)).toBe(false);
+    expect(motor.mesmoEnvio('ENC: Outro assunto', enviado, F)).toBe(false);
   });
 
   test('monta o item pendente com texto limpo e anexos', () => {

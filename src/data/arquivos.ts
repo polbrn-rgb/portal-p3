@@ -2,7 +2,7 @@ import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, t
 import { dividirEmPartes, type ArquivoRef } from '../domain/icc';
 import { entregarAoAparelho } from '../lib/entregar';
 
-// Arquivos (PDF) guardados no próprio banco, em partes de até ~700 KB: arquivos/{id} e arquivos/{id}/partes/{n}.
+// Arquivos (PDF; nos anexos de e-mail também Word, Excel, imagem…) guardados no próprio banco, em partes de até ~700 KB: arquivos/{id} e arquivos/{id}/partes/{n}.
 // Só a P/3 envia e apaga; a P/3 e as Cias baixam.
 
 export function paraBase64(arquivo: Blob): Promise<string> {
@@ -14,7 +14,13 @@ export function paraBase64(arquivo: Blob): Promise<string> {
   });
 }
 
-export async function enviarArquivo(db: Firestore, arquivo: File, aoProgredir?: (feito: number) => void): Promise<ArquivoRef> {
+/** tipo: o que o banco aceita (PDF por padrão; anexos de e-mail podem ser Word, Excel, imagem… veja domain/anexoEmail). */
+export async function enviarArquivo(
+  db: Firestore,
+  arquivo: File,
+  aoProgredir?: (feito: number) => void,
+  tipo = 'application/pdf',
+): Promise<ArquivoRef> {
   const partes = dividirEmPartes(await paraBase64(arquivo));
   const ref = doc(collection(db, 'arquivos'));
   for (let i = 0; i < partes.length; i++) {
@@ -22,7 +28,7 @@ export async function enviarArquivo(db: Firestore, arquivo: File, aoProgredir?: 
     aoProgredir?.((i + 1) / partes.length);
   }
   // O "cabeçalho" por último: só existe quando todas as partes já estão lá.
-  await setDoc(ref, { nome: arquivo.name, tipo: 'application/pdf', tamanho: arquivo.size, partes: partes.length, criadoEm: serverTimestamp() });
+  await setDoc(ref, { nome: arquivo.name, tipo, tamanho: arquivo.size, partes: partes.length, criadoEm: serverTimestamp() });
   return { id: ref.id, nome: arquivo.name, tamanho: arquivo.size };
 }
 

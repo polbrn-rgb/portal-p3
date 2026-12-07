@@ -4065,3 +4065,73 @@ li.agenda-linha {
 .item-contato .texto-modelo {
   color: var(--cor-suave);
 }
+
+/* Anexos do e-mail: botão grande (toque no celular) e uma linha por arquivo, nome quebrando sem rolagem lateral. */
+.anexos-email {
+  display: grid;
+  gap: 8px;
+}
+
+.botao-anexar {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px dashed var(--cor-borda, #d0d7e2);
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  justify-self: start;
+}
+
+.botao-anexar input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.botao-anexar:focus-within {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.lista-anexos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.lista-anexos li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 4px 4px 10px;
+  border: 1px solid var(--cor-borda, #d0d7e2);
+  border-radius: 8px;
+}
+
+.nome-anexo {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tamanho-anexo {
+  white-space: nowrap;
+  opacity: 0.75;
+  font-size: 0.9em;
+}
+
+.tirar-anexo {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}

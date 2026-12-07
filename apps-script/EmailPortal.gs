@@ -44,14 +44,19 @@ function enviarEmailPortal_(d) {
   GmailApp.sendEmail((d.para || []).join(','), d.assunto, htmlParaTexto_(d.html), {
     htmlBody: d.html,
     cc: (d.cc || []).join(','),
-    name: 'P/3 - 8º BPM/M',
+    name: CONFIG_P3.NOME_PORTAL,
     inlineImages: {
       assinaturaChefe: imagemDeDataUrl_(imagens.chefe, 'assinatura-chefe'),
       assinaturaTransmissor: imagemDeDataUrl_(imagens.transmissor, 'assinatura-transmissor')
     },
     attachments: anexos
   });
-  return (d.anexos || []).filter(function (a) { return a.tipo === 'pdf'; }).map(function (a) { return a.id; });
+  return (d.anexos || []).filter(anexoDoBanco_).map(function (a) { return a.id; });
+}
+
+/** Anexo guardado no banco só até o e-mail sair ('pdf' = pedidos antigos; 'arquivo' = PDF, Word, Excel, imagem…). */
+function anexoDoBanco_(a) {
+  return a.tipo === 'pdf' || a.tipo === 'arquivo';
 }
 
 /** Encaminhar pelo Numerador: os anexos do e-mail que chegou vão junto. */
@@ -77,20 +82,40 @@ function anexoEmail_(a) {
     return resp.getBlob().setName(String(a.nome).replace(/[\\/:*?"<>|·]+/g, '-') + '.xlsx');
   }
   var cab = obterDoc_('arquivos/' + a.id);
-  if (!cab) throw new Error('O PDF ' + a.nome + ' não está mais no portal.');
+  if (!cab) throw new Error('O anexo ' + a.nome + ' não está mais no portal: monte o e-mail de novo.');
   var b64 = '';
   for (var i = 0; i < cab.partes; i++) {
     var parte = obterDoc_('arquivos/' + a.id + '/partes/' + i);
-    if (!parte) throw new Error('O PDF ' + a.nome + ' está incompleto.');
+    if (!parte) throw new Error('O anexo ' + a.nome + ' está incompleto.');
     b64 += parte.dados;
   }
-  return Utilities.newBlob(Utilities.base64Decode(b64), 'application/pdf', a.nome);
+  return Utilities.newBlob(Utilities.base64Decode(b64), cab.tipo || 'application/pdf', a.nome);
 }
 
 function apagarArquivo_(id) {
   var cab = obterDoc_('arquivos/' + id);
   firestore_('delete', caminhoDocs_() + '/arquivos/' + id);
   for (var i = 0; cab && i < cab.partes; i++) firestore_('delete', caminhoDocs_() + '/arquivos/' + id + '/partes/' + i);
+}
+
+/**
+ * De hora em hora: e-mail que deu erro e ficou parado mais de 7 dias perde os anexos do banco (não ocupam espaço à toa).
+ * Quem clicar em Reenviar depois disso recebe o aviso para montar o e-mail de novo.
+ */
+function apagarAnexosParados_(forcar) {
+  var props = PropertiesService.getScriptProperties();
+  var agora = Date.now();
+  if (!forcar && agora - (Number(props.getProperty('ANEXOS_PARADOS_EM')) || 0) < 60 * 60 * 1000) return 0;
+  var total = 0;
+  consultar_('emails', 'status', 'erro', 100).forEach(function (e) {
+    var ids = anexosParados(e.dados, agora);
+    if (!ids.length) return;
+    ids.forEach(apagarArquivo_);
+    gravarCampos_('emails/' + e.id, { anexosApagados: true });
+    total += ids.length;
+  });
+  props.setProperty('ANEXOS_PARADOS_EM', String(agora));
+  return total;
 }
 
 function imagemDeDataUrl_(dataUrl, nome) {

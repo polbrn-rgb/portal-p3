@@ -29,7 +29,9 @@ import {
   type ModeloEmail,
   type ModoEmail,
 } from '../../domain/modeloEmail';
-import { erroDoPdf, type Pendente } from '../../domain/pendente';
+import { erroDosAnexos } from '../../domain/anexoEmail';
+import { type Pendente } from '../../domain/pendente';
+import { AnexosEmail } from './AnexosEmail';
 import { desenharAssinatura } from '../../lib/assinatura';
 import { db } from '../../lib/firebase';
 import { meuRE, responsavelDoRE } from '../../lib/quemSou';
@@ -50,7 +52,8 @@ export type RascunhoEmail = {
   /** O que o portal pôs nos campos da última vez (para saber se a pessoa editou à mão). */
   preenchido: TextoEmail;
   dados: DadosEmail;
-  pdf: File | null;
+  /** Anexos escolhidos (só sobem para o banco ao salvar; o motor apaga depois de enviar). */
+  arquivos: File[];
   imagens: { chefe: string; transmissor: string };
   /** Falta assinatura no Administrador ('' = tudo certo). */
   faltaAssinatura: string;
@@ -59,11 +62,11 @@ export type RascunhoEmail = {
 };
 
 /** Antes de salvar: erros dos campos e o aviso geral ('' = pode enviar). */
-export function conferirRascunho(r: RascunhoEmail): { erros: ErrosEmail; pdf: string; geral: string } {
+export function conferirRascunho(r: RascunhoEmail): { erros: ErrosEmail; anexos: string; geral: string } {
   const erros = validarEmail({ ...r.dados, assunto: r.dados.assunto || '-' });
-  const pdf = erroDoPdf(r.pdf);
+  const anexos = erroDosAnexos(r.arquivos);
   const semImagem = !r.faltaAssinatura && (!r.imagens.chefe || !r.imagens.transmissor) ? 'Aguarde: desenhando as assinaturas…' : '';
-  return { erros, pdf, geral: r.faltaAssinatura || semImagem };
+  return { erros, anexos, geral: r.faltaAssinatura || semImagem };
 }
 
 type DemandaEmail = { numero?: number; numeroDocumento?: string; dataEntrada: string; tipoSaida: string; saida: string; numeroOrigem: string; responsavel: string };
@@ -77,7 +80,6 @@ type Props = {
   rascunho: RascunhoEmail | null;
   aoMudar: Dispatch<SetStateAction<RascunhoEmail | null>>;
   erros: ErrosEmail;
-  erroPdf: string;
 };
 
 export function EmailDemanda(p: Props) {
@@ -131,7 +133,7 @@ export function EmailDemanda(p: Props) {
         transmissor: p.responsaveis.includes(p.demanda.responsavel) ? p.demanda.responsavel : '',
         anexarPlanilha: false,
       },
-      pdf: null,
+      arquivos: [],
       imagens: { chefe: '', transmissor: '' },
       faltaAssinatura: '',
       original,
@@ -321,16 +323,7 @@ function Compor(
       {r.modo === 'encaminhar' && (
         <p className="ajuda-pendentes">{r.gmailId ? 'Os anexos do e-mail original vão junto.' : 'O e-mail original não foi achado: os anexos dele não vão junto.'}</p>
       )}
-      <Campo rotulo="PDF (opcional, até 10 MB)" erro={p.erroPdf}>
-        <input
-          type="file"
-          accept="application/pdf,.pdf"
-          onChange={(e) => {
-            const f = e.target.files?.[0] ?? null;
-            mudarRascunho((a) => ({ ...a, pdf: f }));
-          }}
-        />
-      </Campo>
+      <AnexosEmail arquivos={r.arquivos} aoMudar={(arquivos) => mudarRascunho((a) => ({ ...a, arquivos }))} />
       <details className="previa-email">
         <summary>Prévia {d.numero ? '' : '(o nº sai do Numerador ao salvar)'}</summary>
         <p className="pendente-detalhe">
