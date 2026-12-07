@@ -64,6 +64,8 @@ export type Checklist = Record<ItemChecklist, boolean> & {
   /** Protocolo do Mapa Força no Sicoordop, um por dia de operação (AAAA-MM-DD -> nº). */
   protocolos: Record<string, string>;
   concluida: boolean;
+  /** A P/3 marcou que a operação não precisa de efetivo: o item "Solicitação de efetivo" conta como feito sem pedido. */
+  semEfetivo: boolean;
   /** Preenchido ao enviar a solicitação de efetivo às Cias. */
   efetivo?: PedidoEfetivo;
   /** Cópia do modelo de resultados na pasta do CFP (o motor cria). */
@@ -79,6 +81,7 @@ export function checklistVazio(): Checklist {
     resultadoOk: false,
     protocolos: {},
     concluida: false,
+    semEfetivo: false,
   };
 }
 
@@ -90,6 +93,7 @@ export function lerChecklist(dados: Partial<Checklist> | undefined): Checklist {
   for (const item of ITENS_CHECKLIST) c[item.id] = dados[item.id] === true;
   c.protocolos = { ...(dados.protocolos ?? {}) };
   c.concluida = dados.concluida === true;
+  c.semEfetivo = dados.semEfetivo === true;
   if (dados.efetivo) c.efetivo = dados.efetivo;
   if (dados.planilha) c.planilha = dados.planilha;
   return c;

@@ -127,6 +127,11 @@ export function marcarItem(db: Firestore, numero: string, item: ItemChecklist, v
   return salvar(db, numero, { [item]: valor });
 }
 
+/** Operação sem necessidade de efetivo: marca (ou desmarca) junto o item "Solicitação de efetivo". */
+export function marcarSemEfetivo(db: Firestore, numero: string, valor: boolean) {
+  return salvar(db, numero, { semEfetivo: valor, efetivoOk: valor });
+}
+
 /** Protocolo do Mapa Força de um dia; se a planilha já existe, o motor atualiza a linha 2. */
 export function salvarProtocolo(db: Firestore, numero: string, dia: string, protocolo: string) {
   return salvar(db, numero, { protocolos: { [dia]: protocolo.trim() }, planilhaDesatualizada: true });

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { atualizarPlanilha, concluirOperacao, marcarItem, pedirPlanilha, salvarProtocolo } from '../../data/operacoes';
+import { atualizarPlanilha, concluirOperacao, marcarItem, marcarSemEfetivo, pedirPlanilha, salvarProtocolo } from '../../data/operacoes';
 import { formatarData } from '../../domain/datas';
 import {
   diasDaOperacao,
@@ -7,6 +7,7 @@ import {
   pastaCfpDa,
   progresso,
   protocolosPreenchidos,
+  type Checklist,
   type ItemChecklist,
   type Operacao,
   rotuloDoItem,
@@ -95,7 +96,7 @@ function CartaoOperacao({ operacao, aoConcluir }: { operacao: Operacao; aoConclu
   const [confirmando, setConfirmando] = useState(false);
   const [salvando, setSalvando] = useState(false);
   // A marcação aparece na hora; quando o banco confirma, volta a valer o que veio dele.
-  const [marcando, setMarcando] = useState<Partial<Record<ItemChecklist, boolean>>>({});
+  const [marcando, setMarcando] = useState<Partial<Pick<Checklist, ItemChecklist | 'semEfetivo'>>>({});
   const [pedindoEfetivo, setPedindoEfetivo] = useState(false);
   useEffect(() => setMarcando({}), [salvo]);
   const c = { ...salvo, ...marcando };
@@ -125,6 +126,8 @@ function CartaoOperacao({ operacao, aoConcluir }: { operacao: Operacao; aoConclu
   }
 
   const efetivoEnviado = Boolean(c.efetivo?.enviadaEm);
+  // "Não há necessidade de efetivo" só vale enquanto nenhum pedido foi enviado.
+  const semEfetivo = c.semEfetivo && !efetivoEnviado;
   const planilha = c.planilha;
 
   function pedirPlanilhaDeResultado() {
@@ -140,9 +143,22 @@ function CartaoOperacao({ operacao, aoConcluir }: { operacao: Operacao; aoConclu
 
   /** Efetivo e planilha não são só marcar: abrem o pedido / pedem a cópia da planilha. */
   function aoMarcar(item: ItemChecklist, valor: boolean) {
-    if (item === 'efetivoOk' && !efetivoEnviado) return setPedindoEfetivo(valor);
+    if (item === 'efetivoOk' && !efetivoEnviado && !semEfetivo) return setPedindoEfetivo(valor);
     if (item === 'resultadoOk' && valor && (!planilha || planilha.status === 'erro')) return pedirPlanilhaDeResultado();
     marcar(item, valor);
+  }
+
+  function marcarSemNecessidade(valor: boolean) {
+    setPedindoEfetivo(false);
+    setMarcando((m) => ({ ...m, semEfetivo: valor, efetivoOk: valor }));
+    void executar(async () => {
+      try {
+        await marcarSemEfetivo(db, d.id, valor);
+      } catch (e) {
+        setMarcando((m) => ({ ...m, semEfetivo: !valor, efetivoOk: !valor }));
+        throw e;
+      }
+    });
   }
 
   function marcar(item: ItemChecklist, valor: boolean) {
@@ -184,8 +200,8 @@ function CartaoOperacao({ operacao, aoConcluir }: { operacao: Operacao; aoConclu
             <label className="item-check">
               <input
                 type="checkbox"
-                checked={item.id === 'efetivoOk' && !efetivoEnviado ? pedindoEfetivo : c[item.id]}
-                disabled={(item.id === 'efetivoOk' && efetivoEnviado) || (item.id === 'resultadoOk' && !!planilha && planilha.status !== 'erro')}
+                checked={item.id === 'efetivoOk' && !efetivoEnviado && !semEfetivo ? pedindoEfetivo : c[item.id]}
+                disabled={(item.id === 'efetivoOk' && (efetivoEnviado || semEfetivo)) || (item.id === 'resultadoOk' && !!planilha && planilha.status !== 'erro')}
                 onChange={(e) => aoMarcar(item.id, e.target.checked)}
               />
               {rotuloDoItem(item, d.tipoSaida)}
@@ -195,7 +211,13 @@ function CartaoOperacao({ operacao, aoConcluir }: { operacao: Operacao; aoConclu
               (efetivoEnviado && c.efetivo ? (
                 <AndamentoEfetivo demanda={d} pedido={c.efetivo} />
               ) : (
-                pedindoEfetivo && <FormPedidoEfetivo demanda={d} aoFechar={() => setPedindoEfetivo(false)} />
+                <>
+                  <label className="item-check detalhe-item">
+                    <input type="checkbox" checked={semEfetivo} onChange={(e) => marcarSemNecessidade(e.target.checked)} />
+                    Não há necessidade de efetivo
+                  </label>
+                  {pedindoEfetivo && !semEfetivo && <FormPedidoEfetivo demanda={d} aoFechar={() => setPedindoEfetivo(false)} />}
+                </>
               ))}
 
             {item.id === 'resultadoOk' && planilha && (
