@@ -17,6 +17,7 @@ type Motor = {
   ehDoFuncional: (de: string, funcional: string) => boolean;
   limparAssunto: (assunto: string) => string;
   remetenteOriginal: (corpo: string) => string;
+  ehCopiaDoPortal: (corpo: string, portal: string) => boolean;
   pendenteDoEmail: (m: Record<string, string>, anexos?: { nome: string; url: string }[]) => Record<string, unknown>;
   diasDaOperacao: (inicio: string, termino: string) => string[];
   camposDaPlanilha: (valores: unknown[][], linhaInicial?: number) => { linha: number; rotulo: string; grupo: string }[];
@@ -157,6 +158,20 @@ describe('e-mails do funcional para Demandas Pendentes (Apps Script)', () => {
     expect(motor.remetenteOriginal(outlook)).toBe('CPA/M-11 <cpam11@policiamilitar.sp.gov.br>');
     expect(motor.remetenteOriginal('---------- Forwarded message ---------\nFrom: *Fulano* <f@x.com>')).toBe('Fulano <f@x.com>');
     expect(motor.remetenteOriginal('sem cabeçalho')).toBe('');
+  });
+
+  test('cópia que o próprio portal mandou para a funcional não volta para as pendentes', () => {
+    const PORTAL = '8bpmmp3@gmail.com';
+    const copia = 'Segue.\n\n________________________________\nDe: P/3 - 8º BPM/M <8BPMMP3@gmail.com>\nEnviado: segunda-feira\nPara: 8bpmmp3';
+    expect(motor.ehCopiaDoPortal(copia, PORTAL)).toBe(true);
+    expect(motor.ehCopiaDoPortal('---------- Forwarded message ---------\nFrom: *P/3 - 8º BPM/M* <8bpmmp3@gmail.com>', PORTAL)).toBe(true);
+    // Resposta de alguém a um e-mail do portal: o primeiro "De:" é de quem respondeu, então entra.
+    const resposta = 'Ciente.\n\nDe: CPA/M-11 <cpam11@policiamilitar.sp.gov.br>\nEnviado: terça\n\nDe: P/3 <8bpmmp3@gmail.com>';
+    expect(motor.ehCopiaDoPortal(resposta, PORTAL)).toBe(false);
+    // Contas das Cias (8bpmmp3+1cia@gmail.com) e e-mail sem cabeçalho continuam entrando.
+    expect(motor.ehCopiaDoPortal('De: 1ª Cia <8bpmmp3+1cia@gmail.com>', PORTAL)).toBe(false);
+    expect(motor.ehCopiaDoPortal('sem cabeçalho', PORTAL)).toBe(false);
+    expect(motor.ehCopiaDoPortal(copia, '')).toBe(false);
   });
 
   test('monta o item pendente com texto limpo e anexos', () => {

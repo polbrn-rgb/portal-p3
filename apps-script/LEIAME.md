@@ -63,6 +63,8 @@ A cada rodada o motor procura no Gmail da P/3 os e-mails **encaminhados pela cai
 (`EMAIL_FUNCIONAL` no `CONFIG_P3`, hoje `8bpmmp3@policiamilitar.sp.gov.br`). Cada um vira um item
 na aba **Demandas Pendentes** do portal, com assunto, quem mandou o original, texto e anexos.
 E-mails de qualquer outro endereço são ignorados.
+As cópias que o próprio portal manda para a funcional (o "De:" do texto encaminhado é `EMAIL_PORTAL`, hoje
+`8bpmmp3@gmail.com`) também são ignoradas: não voltam para a aba.
 
 - Os anexos são salvos na pasta **Portal P3 - Anexos** do Drive (criada sozinha na primeira vez).
 - O e-mail recebe a etiqueta **Portal P3** no Gmail. Mesmo sem ela, o mesmo e-mail nunca entra duas vezes.
