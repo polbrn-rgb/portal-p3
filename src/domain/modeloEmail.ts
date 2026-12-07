@@ -1,4 +1,4 @@
-import { tituloDoTipo } from './email';
+import { listaEmails, tituloDoTipo } from './email';
 import { NUMERO_SECAO, PREFIXO_DOCUMENTO } from './numeracao';
 import type { Pendente } from './pendente';
 
@@ -128,7 +128,8 @@ export function paraDaResposta(remetente: string | undefined, contatos: readonly
   if (endereco) return endereco;
   const nome = nomeComparavel(remetente ?? '');
   if (!nome) return '';
-  return contatos.find((c) => nomeComparavel(c.nome) === nome)?.email.trim().toLowerCase() ?? '';
+  // Cadastro com vários e-mails (separados por ";"): todos entram, separados por vírgula.
+  return listaEmails(contatos.find((c) => nomeComparavel(c.nome) === nome)?.email ?? '').join(', ');
 }
 
 /** "OFÍCIO Nº 8BPMM-2219/03/26 - Policiamento do evento" */

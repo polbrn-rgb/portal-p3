@@ -1,5 +1,5 @@
 import { observarContatosEmail } from '../../data/emails';
-import { adicionarEndereco, type ContatoEmail } from '../../domain/contatoEmail';
+import { adicionarEndereco, emailsDoContato, type ContatoEmail } from '../../domain/contatoEmail';
 import { listaEmails } from '../../domain/email';
 import { db } from '../../lib/firebase';
 import { useAoVivo } from '../../lib/useAoVivo';
@@ -25,7 +25,7 @@ export function EscolherContato(p: { campo: string; valor: string; contatos: Con
     >
       <option value="">+ Adicionar da lista…</option>
       {p.contatos.map((c) => (
-        <option key={c.id} value={c.email} disabled={ja.has(c.email)}>
+        <option key={c.id} value={c.email} disabled={emailsDoContato(c).every((x) => ja.has(x))}>
           {c.nome} ({c.email})
         </option>
       ))}
