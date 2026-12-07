@@ -13,7 +13,7 @@
  */
 
 /** Tem que ser igual ao VERSAO_LOGICA do Logica.gs (o diagnóstico confere: cole sempre os dois juntos). */
-var VERSAO_MOTOR = '2026-12-07';
+var VERSAO_MOTOR = '2026-12-08';
 var CONFIG_P3 = {
   PROJETO: 'portal-p3',
   AGENDA_CFP: '3be42784b6e4ea29cd4d52fab39246f1bc670a94b01486464a4e904a85945506@group.calendar.google.com',
@@ -25,6 +25,7 @@ var CONFIG_P3 = {
   EMAIL_FUNCIONAL: '8bpmmp3@policiamilitar.sp.gov.br',
   // Cópias que o portal manda para a funcional e que voltam encaminhadas: não entram nas Demandas Pendentes
   EMAIL_PORTAL: '8bpmmp3@gmail.com',
+  NOME_PORTAL: 'P/3 - 8º BPM/M', // nome com que o portal envia os e-mails
   ETIQUETA_GMAIL: 'Portal P3', // marca no Gmail os e-mails já trazidos
   PASTA_ANEXOS: '', // vazio = cria a pasta "Portal P3 - Anexos" no Drive na primeira vez
   // Checklist Operações
@@ -354,6 +355,7 @@ function rodarMotor_(esperaMs, opcoes) {
     etapa('Encaminhamentos sem demanda', limparEncaminhamentosOrfaos_);
     etapa('Fotos com mais de 15 dias', apagarFotosVencidas_);
     etapa('Ordens de serviço do CGP vencidas', apagarOrdensVencidas_);
+    etapa('Anexos de e-mails parados', apagarAnexosParados_);
     registrarRodada_(props, opcoes.origem || 'gatilho', comeco, tempos);
   } finally {
     trava.releaseLock();

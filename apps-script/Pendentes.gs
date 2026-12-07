@@ -22,7 +22,7 @@ function importarEmails_() {
   GmailApp.search(busca, 0, 50).forEach(function (conversa) {
     conversa.getMessages().forEach(function (msg) {
       if (msg.getDate().getTime() < desde || !ehDoFuncional(msg.getFrom(), CONFIG_P3.EMAIL_FUNCIONAL)) return;
-      if (ehCopiaDoPortal(msg.getPlainBody(), CONFIG_P3.EMAIL_PORTAL)) return;
+      if (ehCopiaDoPortal_(msg)) return;
       try {
         if (importarEmail_(msg, conversa)) novos++;
       } catch (e) {
@@ -34,6 +34,21 @@ function importarEmails_() {
   if (erros.length) throw new Error(erros.join(' | '));
   props.setProperty('EMAILS_DESDE', String(agora));
   return novos;
+}
+
+/** Cópia de e-mail que o próprio Gmail da P/3 mandou para a funcional (não volta para as pendentes). */
+function ehCopiaDoPortal_(msg) {
+  var r = copiaDoPortal(msg.getPlainBody(), CONFIG_P3.EMAIL_PORTAL, CONFIG_P3.NOME_PORTAL);
+  if (r !== 'talvez') return r === 'sim';
+  var assunto = limparAssunto(msg.getSubject()).replace(/["\\]/g, ' ');
+  if (assunto === '(sem assunto)') return false;
+  var enviados = GmailApp.search('in:sent newer_than:14d subject:"' + assunto + '"', 0, 10);
+  return enviados.some(function (conversa) {
+    return conversa.getMessages().some(function (m) {
+      return enderecoEmail(m.getFrom()) === CONFIG_P3.EMAIL_PORTAL &&
+        mesmoEnvio(msg.getSubject(), { assunto: m.getSubject(), para: m.getTo(), cc: m.getCc() }, CONFIG_P3.EMAIL_FUNCIONAL);
+    });
+  });
 }
 
 function caminhoDocs_() {

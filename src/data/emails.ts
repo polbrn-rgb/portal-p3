@@ -33,7 +33,8 @@ import {
   type ConteudoEmail,
   tituloDoTipo,
 } from '../domain/email';
-import { enviarArquivo } from './arquivos';
+import { apagarArquivo, enviarArquivo } from './arquivos';
+import { tipoDoAnexo } from '../domain/anexoEmail';
 import { criarDemandaNumerada } from './demandas';
 
 // Atalho de e-mail: o portal grava o pedido em emails/{id} (status "pedido") e o motor (Apps Script)
@@ -96,16 +97,33 @@ export type PedidoAtalho = {
   anexos: AnexoEmail[];
   /** Assinaturas já desenhadas (data URL PNG). */
   imagens: { chefe: string; transmissor: string };
-  pdf?: File | null;
+  arquivos?: readonly File[];
 };
+
+/**
+ * Guarda os anexos no banco (só até o motor enviar; ele apaga depois). O progresso vai de 0 a 1 somando todos.
+ * Se um falhar no meio, apaga os que já subiram para não sobrar nada no banco.
+ */
+async function enviarAnexos(db: Firestore, arquivos: readonly File[] = [], aoProgredir?: (feito: number) => void): Promise<AnexoEmail[]> {
+  const total = arquivos.reduce((s, a) => s + a.size, 0) || 1;
+  const feitos: AnexoEmail[] = [];
+  let antes = 0;
+  try {
+    for (const arq of arquivos) {
+      const a = await enviarArquivo(db, arq, (f) => aoProgredir?.((antes + f * arq.size) / total), tipoDoAnexo(arq.name));
+      feitos.push({ tipo: 'arquivo', id: a.id, nome: a.nome });
+      antes += arq.size;
+    }
+  } catch (e) {
+    await Promise.all(feitos.map((f) => apagarArquivo(db, f.id).catch(() => undefined)));
+    throw e;
+  }
+  return feitos;
+}
 
 /** Lança no Numerador, monta o e-mail com o nº e põe na fila do motor. Devolve o nº da demanda. */
 export async function enviarEmailAtalho(db: Firestore, p: PedidoAtalho, aoProgredir?: (feito: number) => void): Promise<number> {
-  const anexos = [...p.anexos];
-  if (p.pdf) {
-    const a = await enviarArquivo(db, p.pdf, aoProgredir);
-    anexos.push({ tipo: 'pdf', id: a.id, nome: a.nome });
-  }
+  const anexos = [...p.anexos, ...(await enviarAnexos(db, p.arquivos, aoProgredir))];
   const { numero, numeroDocumento } = await criarDemandaNumerada(db, p.demanda);
   const nMsg = numeroMensagem({ numero, numeroDocumento, dataEntrada: p.demanda.dataEntrada });
   const pedido: PedidoEmail = {
@@ -170,16 +188,12 @@ export type PedidoDemanda = {
   /** Encaminhar: id da mensagem no Gmail (o motor junta os anexos dela). */
   gmailId?: string;
   imagens: { chefe: string; transmissor: string };
-  pdf?: File | null;
+  arquivos?: readonly File[];
 };
 
 /** Põe na fila do motor o e-mail de uma demanda já numerada (não lança outra linha no Numerador). */
 export async function enviarEmailDemanda(db: Firestore, p: PedidoDemanda, aoProgredir?: (feito: number) => void): Promise<void> {
-  const anexos: AnexoEmail[] = [];
-  if (p.pdf) {
-    const a = await enviarArquivo(db, p.pdf, aoProgredir);
-    anexos.push({ tipo: 'pdf', id: a.id, nome: a.nome });
-  }
+  const anexos = await enviarAnexos(db, p.arquivos, aoProgredir);
   const d = p.demanda;
   const nMsg = numeroMensagem(d);
   const assunto = d.saida.replace(/\s+/g, ' ').trim();

@@ -63,8 +63,11 @@ A cada rodada o motor procura no Gmail da P/3 os e-mails **encaminhados pela cai
 (`EMAIL_FUNCIONAL` no `CONFIG_P3`, hoje `8bpmmp3@policiamilitar.sp.gov.br`). Cada um vira um item
 na aba **Demandas Pendentes** do portal, com assunto, quem mandou o original, texto e anexos.
 E-mails de qualquer outro endereço são ignorados.
-As cópias que o próprio portal manda para a funcional (o "De:" do texto encaminhado é `EMAIL_PORTAL`, hoje
-`8bpmmp3@gmail.com`) também são ignoradas: não voltam para a aba.
+As cópias que o próprio portal manda para a funcional também são ignoradas: não voltam para a aba. Vale quando o "De:"
+do texto encaminhado tem o endereço `EMAIL_PORTAL` (hoje `8bpmmp3@gmail.com`, em qualquer formato, inclusive `mailto:`)
+ou só o nome com que o portal envia (`NOME_PORTAL`). Sem "De:" com endereço (Outlook que escreve só o nome, ou e-mail
+encaminhado como anexo), o motor confere no Gmail da P/3 se ele mandou, nos últimos 14 dias, um e-mail com o mesmo
+assunto para a funcional (Para ou Cc). Resposta de outra pessoa ("RES:") continua entrando.
 
 - Os anexos são salvos na pasta **Portal P3 - Anexos** do Drive (criada sozinha na primeira vez).
 - O e-mail recebe a etiqueta **Portal P3** no Gmail. Mesmo sem ela, o mesmo e-mail nunca entra duas vezes.
@@ -198,7 +201,7 @@ O `.clasprc.json` dá acesso à conta: nunca coloque no repositório, só no seg
   e-mails; a de quem envia, em "Transmitido por".
 - Na tela do EAP, **✉️ Montar e-mail** → confere a prévia → **Enviar e-mail**. O portal lança a MSG ELETRÔNICA no
   Numerador (dá o nº), e o motor envia pelo Gmail da P/3 em até 10 minutos, com as assinaturas no corpo e os anexos
-  (planilha do EAP em Excel e/ou PDF). Enviado: a demanda fica finalizada e o PDF sai do banco.
+  (planilha do EAP em Excel e/ou arquivos anexados). Enviado: a demanda fica finalizada e os anexos saem do banco.
 - Erro no envio aparece na tela com **Tentar de novo** (mesmo nº, não lança outra demanda).
 - Depois de colar o `Motor.gs` novo, faça **Nova versão** da implantação (veja acima).
 
@@ -255,5 +258,10 @@ Ao salvar, o portal põe o pedido na mesma fila do atalho do EAP (`emails/{id}`,
   escreve só o nome, sem o endereço, vale o e-mail cadastrado em Administrador → Modelos de e-mail → **E-mails
   cadastrados** com o mesmo nome (sem diferença de acento, maiúscula ou pontuação). Sem cadastro, fica vazio.
 - **Encaminhar** leva também os anexos do e-mail original (busca a mensagem no Gmail pelo id guardado na pendente).
+- **Anexos** (Numerador e atalho do EAP): um ou vários, de PDF, Word, Excel, PowerPoint, LibreOffice, JPG, PNG ou TXT,
+  até 10 MB cada e 18 MB no total (limite do Gmail com folga). Ficam no banco (`arquivos`) **só até o e-mail sair**: o
+  motor apaga logo depois de enviar. E-mail que deu erro e ficou parado mais de 7 dias também perde os anexos (o motor
+  confere de hora em hora); aí o Reenviar avisa para montar o e-mail de novo. Tipos em `src/domain/anexoEmail.ts`
+  (iguais aos das regras do banco: o teste confere).
 - Diferente do EAP, o e-mail do Numerador **não conclui** a demanda.
 - Os textos prontos ficam em Administrador → **Modelos de e-mail** (`config/modelosEmail`).

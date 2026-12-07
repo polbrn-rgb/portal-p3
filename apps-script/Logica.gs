@@ -4,7 +4,7 @@
  */
 
 /** Tem que ser igual ao VERSAO_MOTOR do Motor.gs (o diagnóstico confere: cole sempre os dois juntos). */
-var VERSAO_LOGICA = '2026-12-07';
+var VERSAO_LOGICA = '2026-12-08';
 
 var SIGLAS_P3 = {
   TODAS: 'TODAS', '1cia': '1ª CIA', '2cia': '2ª CIA', '3cia': '3ª CIA', '4cia': '4ª CIA', '5cia': '5ª CIA',
@@ -143,13 +143,56 @@ function remetenteOriginal(corpo) {
   return m ? m[1].replace(/\*/g, '').trim() : '';
 }
 
+/** Primeiro endereço de e-mail do texto, em qualquer formato (<x@y>, [mailto:x@y], mailto:x@y, x@y). */
+function enderecoNoTexto(texto) {
+  var m = /[^\s<>"'(),;:[\]]+@[^\s<>"'(),;:[\]]+\.[^\s<>"'(),;:[\]]+/.exec(String(texto || ''));
+  return m ? m[0].toLowerCase() : '';
+}
+
+/** Nome para comparar: sem acento, sem pontuação, minúsculo ("P/3 - 8º BPM/M" = "p 3 8 bpm m"). */
+function nomeComparavel(nome) {
+  return String(nome || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/º/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
 /**
- * Cópia de e-mail que o próprio portal mandou (de 8bpmmp3@gmail.com para a funcional) e que a funcional devolveu:
- * o "De:" do texto encaminhado é o endereço do portal. Não entra na aba Demandas Pendentes.
+ * Cópia de e-mail que o próprio portal mandou (de 8bpmmp3@gmail.com para a funcional) e que a funcional devolveu.
+ * 'sim': o "De:" do texto encaminhado é o endereço do portal (em qualquer formato) ou só o nome com que o portal envia.
+ * 'talvez': não há "De:" com endereço (Outlook só com nome, ou encaminhado como anexo): o motor confere pelo assunto
+ * se o Gmail da P/3 mandou esse e-mail para a funcional. 'nao': o "De:" é de outra pessoa.
  */
-function ehCopiaDoPortal(corpo, portal) {
-  var alvo = String(portal || '').trim().toLowerCase();
-  return !!alvo && enderecoEmail(remetenteOriginal(corpo)) === alvo;
+function copiaDoPortal(corpo, portal, nomePortal) {
+  var de = remetenteOriginal(corpo);
+  var endereco = enderecoNoTexto(de);
+  if (endereco) return endereco === String(portal || '').trim().toLowerCase() ? 'sim' : 'nao';
+  if (de && nomePortal && nomeComparavel(de) === nomeComparavel(nomePortal)) return 'sim';
+  return 'talvez';
+}
+
+/** E-mail enviado pelo Gmail da P/3 é o mesmo que voltou? Mesmo assunto (sem ENC:/FW:) e a funcional no Para ou Cc. */
+function mesmoEnvio(assuntoRecebido, enviado, funcional) {
+  var alvo = String(funcional || '').trim().toLowerCase();
+  var destinos = (String(enviado.para || '') + ',' + String(enviado.cc || '')).toLowerCase();
+  return !!alvo && destinos.indexOf(alvo) >= 0 && limparAssunto(enviado.assunto) === limparAssunto(assuntoRecebido);
+}
+
+// ---------- Anexos dos e-mails do portal: só ficam no banco até o e-mail sair ----------
+
+var ANEXOS_DIAS_PARADOS = 7;
+
+/** E-mail com erro há mais de 7 dias: ids dos anexos guardados no banco que já podem sair ([] = nada a apagar). */
+function anexosParados(email, agoraMs) {
+  if (!email || email.status !== 'erro' || email.anexosApagados === true) return [];
+  var criado = Date.parse(email.criadoEm || '');
+  if (!(criado < agoraMs - ANEXOS_DIAS_PARADOS * 24 * 60 * 60 * 1000)) return [];
+  return (email.anexos || [])
+    .filter(function (a) { return a && (a.tipo === 'pdf' || a.tipo === 'arquivo') && a.id; })
+    .map(function (a) { return a.id; });
 }
 
 var LIMITE_TEXTO_EMAIL = 20000;

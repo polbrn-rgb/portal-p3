@@ -47,7 +47,7 @@ function montar(agora = { valor: Date.parse('2026-11-21T12:00:00Z') }) {
     'importarEmails_', 'processarPlanilhas_', 'gravarResultados_', 'sincronizarAgendaCfp_', 'sincronizarControleOperacoes_',
     'processarEap_', 'processarRelatorios_', 'processarDocsMensais_', 'processarIcc_', 'levarEfetivoManual_', 'processarEmails_', 'processarQap_',
     'processarAcessos_', 'processarRac_', 'processarBackupBanco_', 'pedirTrocaDeSenha_', 'limparEncaminhamentosOrfaos_', 'apagarFotosVencidas_',
-    'apagarOrdensVencidas_',
+    'apagarOrdensVencidas_', 'apagarAnexosParados_',
   ];
   for (const nome of etapas) ctx[nome] = () => chamadas.push(nome);
   let fila: { nome: string; dados: Record<string, unknown> }[] = [];

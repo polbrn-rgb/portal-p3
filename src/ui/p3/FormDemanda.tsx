@@ -207,7 +207,6 @@ function FormDemanda({ existente, pendente }: { existente?: Demanda; pendente?: 
   // E-mail montado junto (sai ao salvar, com o nº da demanda).
   const [rascunho, setRascunho] = useState<RascunhoEmail | null>(null);
   const [errosEmail, setErrosEmail] = useState<ErrosEmail>({});
-  const [erroPdfEmail, setErroPdfEmail] = useState('');
   const [erros, setErros] = useState<ErrosDemanda>({});
   const [salvando, setSalvando] = useState(false);
   const [erroGeral, setErroGeral] = useState('');
@@ -232,8 +231,7 @@ function FormDemanda({ existente, pendente }: { existente?: Demanda; pendente?: 
     setErroGeral('');
     const email = rascunho ? conferirRascunho(rascunho) : null;
     setErrosEmail(email?.erros ?? {});
-    setErroPdfEmail(email?.pdf ?? '');
-    const emailComProblema = Boolean(email && (Object.keys(email.erros).length > 0 || email.pdf || email.geral));
+    const emailComProblema = Boolean(email && (Object.keys(email.erros).length > 0 || email.anexos || email.geral));
     if (Object.keys(encontrados).length > 0 || emailComProblema) {
       setErroGeral(email?.geral && Object.keys(encontrados).length === 0 ? email.geral : 'Confira os campos destacados.');
       return;
@@ -294,7 +292,7 @@ function FormDemanda({ existente, pendente }: { existente?: Demanda; pendente?: 
         original: r.original,
         gmailId: r.gmailId,
         imagens: r.imagens,
-        pdf: r.pdf,
+        arquivos: r.arquivos,
       });
       cutucarMotor();
       setRascunho(null);
@@ -528,7 +526,6 @@ function FormDemanda({ existente, pendente }: { existente?: Demanda; pendente?: 
         rascunho={rascunho}
         aoMudar={setRascunho}
         erros={errosEmail}
-        erroPdf={erroPdfEmail}
       />
 
       {existente && <StatusAutomacao demandaId={existente.id} />}

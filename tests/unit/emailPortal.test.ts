@@ -8,25 +8,37 @@ type Ctx = Record<string, unknown> & { processarEmails_: () => void };
 
 const IMAGEM = 'data:image/png;base64,AAAA';
 
-function montar(fila: { id: string; dados: Pedido }[], opcoes: { original?: { anexos: string[] } | null } = {}) {
+type Arquivo = { tipo?: string; partes: number };
+
+function montar(
+  fila: { id: string; dados: Pedido }[],
+  opcoes: { original?: { anexos: string[] } | null; arquivos?: Record<string, Arquivo> } = {},
+) {
   const gravacoes: { caminho: string; campos: Record<string, unknown> }[] = [];
-  const enviados: { para: string; assunto: string; opcoes: { attachments: { nome: string }[]; cc: string } }[] = [];
+  const enviados: { para: string; assunto: string; opcoes: { attachments: { nome: string; tipo: string }[]; cc: string; name: string } }[] = [];
   const buscados: string[] = [];
-  const blob = (nome: string) => ({ nome, setName: () => blob(nome), copyBlob: () => blob(nome) });
+  const blob = (nome: string, tipo = '') => ({ nome, tipo, setName: () => blob(nome, tipo), copyBlob: () => blob(nome, tipo) });
+  const apagados: string[] = [];
   const ctx = {
     console: { error: () => undefined },
     consultar_: () => fila,
     gravarCampos_: (caminho: string, campos: Record<string, unknown>) => gravacoes.push({ caminho, campos }),
-    obterDoc_: () => null,
-    firestore_: () => undefined,
+    CONFIG_P3: { NOME_PORTAL: 'P/3 - 8º BPM/M' },
+    obterDoc_: (caminho: string) => {
+      const [, id, sub] = caminho.split('/');
+      const a = opcoes.arquivos?.[id];
+      if (!a) return null;
+      return sub === 'partes' ? { dados: 'AAAA' } : a;
+    },
+    firestore_: (metodo: string, caminho: string) => metodo === 'delete' && apagados.push(caminho),
     caminhoDocs_: () => 'docs',
-    Utilities: { base64Decode: () => [], newBlob: (_b: unknown, _t: string, nome: string) => blob(nome) },
+    Utilities: { base64Decode: () => [], newBlob: (_b: unknown, tipo: string, nome: string) => blob(nome, tipo) },
     GmailApp: {
       sendEmail: (para: string, assunto: string, _texto: string, o: (typeof enviados)[number]['opcoes']) => enviados.push({ para, assunto, opcoes: o }),
       getMessageById: (id: string) => {
         buscados.push(id);
         if (opcoes.original === null) throw new Error('Not found');
-        return { getAttachments: () => (opcoes.original?.anexos ?? []).map(blob) };
+        return { getAttachments: () => (opcoes.original?.anexos ?? []).map((n) => blob(n)) };
       },
     },
   } as unknown as Ctx;
@@ -34,7 +46,7 @@ function montar(fila: { id: string; dados: Pedido }[], opcoes: { original?: { an
   ctx.processarEmails_();
   const status = (id: string) => gravacoes.filter((g) => g.caminho === `emails/${id}`).map((g) => g.campos.status);
   const demandas = gravacoes.filter((g) => g.caminho.startsWith('demandas/'));
-  return { enviados, buscados, status, demandas, gravacoes };
+  return { enviados, buscados, status, demandas, gravacoes, apagados };
 }
 
 const pedido = (extra: Pedido = {}): Pedido => ({
@@ -87,6 +99,38 @@ describe('motor: envio dos e-mails do portal', () => {
     expect(r.enviados).toEqual([]);
     expect(r.status('e1')).toEqual(['enviando', 'erro']);
     expect(r.gravacoes.find((g) => g.campos.status === 'erro')?.campos.erro).toMatch(/original não está mais no Gmail/);
+  });
+
+  test('anexos de outros tipos vão com o tipo certo e saem do banco depois de enviados', () => {
+    const anexos = [
+      { tipo: 'arquivo', id: 'w1', nome: 'Relatório.docx' },
+      { tipo: 'arquivo', id: 'x1', nome: 'Efetivo.xlsx' },
+      { tipo: 'pdf', id: 'p1', nome: 'Antigo.pdf' },
+    ];
+    const r = montar([{ id: 'e1', dados: pedido({ anexos }) }], {
+      arquivos: {
+        w1: { tipo: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', partes: 1 },
+        x1: { tipo: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', partes: 2 },
+        p1: { partes: 1 },
+      },
+    });
+    expect(r.enviados[0].opcoes.name).toBe('P/3 - 8º BPM/M');
+    expect(r.enviados[0].opcoes.attachments).toEqual([
+      expect.objectContaining({ nome: 'Relatório.docx', tipo: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }),
+      expect.objectContaining({ nome: 'Efetivo.xlsx', tipo: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+      expect.objectContaining({ nome: 'Antigo.pdf', tipo: 'application/pdf' }),
+    ]);
+    expect(r.apagados).toEqual([
+      'docs/arquivos/w1', 'docs/arquivos/w1/partes/0',
+      'docs/arquivos/x1', 'docs/arquivos/x1/partes/0', 'docs/arquivos/x1/partes/1',
+      'docs/arquivos/p1', 'docs/arquivos/p1/partes/0',
+    ]);
+  });
+
+  test('anexo que já saiu do banco: erro pedindo para montar de novo, nada enviado', () => {
+    const r = montar([{ id: 'e1', dados: pedido({ anexos: [{ tipo: 'arquivo', id: 'sumiu', nome: 'a.docx' }] }) }]);
+    expect(r.enviados).toEqual([]);
+    expect(r.gravacoes.find((g) => g.campos.status === 'erro')?.campos.erro).toMatch(/não está mais no portal: monte o e-mail de novo/);
   });
 
   test('sem as assinaturas: erro, nada enviado, demanda intacta', () => {

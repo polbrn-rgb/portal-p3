@@ -53,6 +53,20 @@ test('demanda que chegou por e-mail: responde com o nº e o tipo de saída no ca
   await expect(compor.getByLabel(/^Texto/)).not.toHaveValue(/[{}]/);
   await compor.getByLabel(/^Ao/).fill('Ao Sr. Cmt CPA M-11');
   await compor.getByLabel(/^Texto/).fill('Em resposta sobre {demanda}, segue {tipo} {numero}.');
+  // Anexos de outros tipos além de PDF; tipo não aceito avisa e dá para tirar.
+  const anexar = compor.getByLabel('Anexar arquivos ao e-mail');
+  await anexar.setInputFiles([
+    { name: 'Relatório.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from('docx teste') },
+    { name: 'mapa.png', mimeType: 'image/png', buffer: Buffer.from('png teste') },
+  ]);
+  await anexar.setInputFiles({ name: 'pasta.zip', mimeType: 'application/zip', buffer: Buffer.from('zip') });
+  const anexos = compor.getByRole('list', { name: 'Anexos escolhidos' });
+  await expect(anexos.getByRole('listitem')).toHaveCount(3);
+  await expect(compor.getByRole('alert').filter({ hasText: 'pasta.zip: tipo não aceito' })).toBeVisible();
+  expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
+  await compor.getByRole('button', { name: 'Tirar pasta.zip' }).click();
+  await expect(anexos.getByRole('listitem')).toHaveCount(2);
+  await expect(compor.getByText(/tipo não aceito/)).toHaveCount(0);
   await compor.getByText(/^Prévia/).click();
   await expect(compor.locator('.previa-email-corpo')).toContainText('OFÍCIO Nº 8BPMM-____/03/26');
   await expect(compor.locator('.previa-email-corpo')).toContainText('Mensagem original');
@@ -79,6 +93,13 @@ test('demanda que chegou por e-mail: responde com o nº e o tipo de saída no ca
   expect(email.html).toContain(`Em resposta sobre ${assunto}, segue OFÍCIO 8BPMM-${numero}/03/26.`);
   expect(email.html).toContain('Solicito apoio de policiamento no evento.');
   expect(email.imagens.chefe).toMatch(/^data:image\/png;base64,/);
+  // Os anexos ficam no banco só até o motor enviar (ele apaga depois), com o tipo certo.
+  expect(email.anexos.map((a: { tipo: string; nome: string }) => [a.tipo, a.nome])).toEqual([
+    ['arquivo', 'Relatório.docx'],
+    ['arquivo', 'mapa.png'],
+  ]);
+  const tipos = await Promise.all(email.anexos.map(async (a: { id: string }) => (await admin().doc(`arquivos/${a.id}`).get()).data()?.tipo));
+  expect(tipos).toEqual(['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/png']);
   // A demanda segue em aberto (o e-mail do Numerador não conclui).
   expect((await admin().doc(`demandas/${numero}`).get()).data()).toMatchObject({ status: 'em_aberto', origem: 'E-mail' });
 });
