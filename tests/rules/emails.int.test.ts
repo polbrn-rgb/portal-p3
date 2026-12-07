@@ -12,6 +12,7 @@ import {
   salvarModelosEmail,
   alterarModelosEmail,
   alterarContatosEmail,
+  alterarEmailsBloqueados,
   observarContatosEmail,
   ultimosEnderecos,
 } from '../../src/data/emails';
@@ -243,6 +244,16 @@ describe('E-mails cadastrados', () => {
     await assertFails(setDoc(doc(p3, 'config', 'contatosEmail'), { itens: [] }));
     const cia = como('conta-1cia', { perfil: 'unidade', unidade: '1cia' });
     await assertFails(getDoc(doc(cia, 'config', 'contatosEmail')));
+  });
+});
+
+describe('E-mails bloqueados', () => {
+  test('só o Administrador grava; a P/3 não muda; a Cia nem lê', async () => {
+    await alterarEmailsBloqueados(admin, (l) => [...l, ' Spam@Loja.com ', '@ofertas.com']);
+    expect((await getDoc(doc(admin, 'config', 'emailsBloqueados'))).data()?.itens).toEqual(['@ofertas.com', 'spam@loja.com']);
+    await assertFails(alterarEmailsBloqueados(p3, () => []));
+    await assertFails(setDoc(doc(p3, 'config', 'emailsBloqueados'), { itens: [] }));
+    await assertFails(getDoc(doc(como('conta-1cia-b', { perfil: 'unidade', unidade: '1cia' }), 'config', 'emailsBloqueados')));
   });
 });
 

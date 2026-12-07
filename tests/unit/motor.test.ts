@@ -15,6 +15,9 @@ type Motor = {
   valorParaJs: (v: unknown) => unknown;
   camposParaJs: (f: Record<string, unknown>) => Record<string, unknown>;
   ehDoFuncional: (de: string, funcional: string) => boolean;
+  emailBloqueado: (enderecos: string[], lista: string[]) => boolean;
+  entradaDoEmail: (de: string, corpo: string, cfg: Record<string, unknown>, bloqueados: string[]) => 'ignorar' | 'encaminhado' | 'direto';
+  CONFIG_P3: Record<string, unknown>;
   limparAssunto: (assunto: string) => string;
   remetenteOriginal: (corpo: string) => string;
   copiaDoPortal: (corpo: string, portal: string, nomePortal: string) => 'sim' | 'nao' | 'talvez';
@@ -147,6 +150,36 @@ describe('e-mails do funcional para Demandas Pendentes (Apps Script)', () => {
     expect(motor.ehDoFuncional('Fulano <fulano@policiamilitar.sp.gov.br>', FUNCIONAL)).toBe(false);
   });
 
+  test('entra e-mail de qualquer remetente, menos o próprio portal, avisos do sistema e bloqueados', () => {
+    const cfg = motor.CONFIG_P3;
+    const e = (de: string, corpo = '', bloqueados: string[] = []) => motor.entradaDoEmail(de, corpo, cfg, bloqueados);
+    expect(e('Fulano <Fulano@PoliciaMilitar.sp.gov.br>')).toBe('direto');
+    expect(e('alguem@gmail.com')).toBe('direto');
+    expect(e('P3 <8bpmmp3@policiamilitar.sp.gov.br>', 'De: CPA <cpa@pm.sp.gov.br>')).toBe('encaminhado');
+    // O próprio portal (inclusive as contas 8bpmmp3+cia) e os avisos automáticos não entram.
+    expect(e('P/3 - 8º BPM/M <8BPMMP3@gmail.com>')).toBe('ignorar');
+    expect(e('8bpmmp3+1cia@gmail.com')).toBe('ignorar');
+    expect(e('noreply@portal-p3.firebaseapp.com')).toBe('ignorar');
+    expect(e('Google <no-reply@accounts.google.com>')).toBe('ignorar');
+    expect(e('Mail Delivery Subsystem <mailer-daemon@googlemail.com>')).toBe('ignorar');
+    expect(e('')).toBe('ignorar');
+    // Bloqueados pelo Administrador: endereço inteiro ou domínio; também o original do encaminhado pela funcional.
+    expect(e('Spam <SPAM@loja.com>', '', ['spam@loja.com'])).toBe('ignorar');
+    expect(e('ofertas@loja.com', '', ['@loja.com'])).toBe('ignorar');
+    expect(e('ofertas@outraloja.com', '', ['@loja.com'])).toBe('direto');
+    expect(e('8bpmmp3@policiamilitar.sp.gov.br', 'De: Loja <x@loja.com>', ['@loja.com'])).toBe('ignorar');
+    expect(e('8bpmmp3@policiamilitar.sp.gov.br', '', ['8bpmmp3@policiamilitar.sp.gov.br'])).toBe('ignorar');
+  });
+
+  test('bloqueio: endereço exato ou domínio com @, sem diferença de maiúsculas', () => {
+    expect(motor.emailBloqueado(['a@x.com'], [' A@X.com '])).toBe(true);
+    expect(motor.emailBloqueado(['a@sub.x.com'], ['@x.com'])).toBe(false);
+    expect(motor.emailBloqueado(['ba@x.com'], ['a@x.com'])).toBe(false);
+    expect(motor.emailBloqueado(['', 'b@y.com'], ['@y.com'])).toBe(true);
+    expect(motor.emailBloqueado([''], ['@y.com'])).toBe(false);
+    expect(motor.emailBloqueado(['a@x.com'], [])).toBe(false);
+  });
+
   test('tira ENC:/FW:/Fwd: do assunto', () => {
     expect(motor.limparAssunto('ENC: Pedido de policiamento')).toBe('Pedido de policiamento');
     expect(motor.limparAssunto('Fwd: FW: enc:  Escolta')).toBe('Escolta');
@@ -216,6 +249,17 @@ describe('e-mails do funcional para Demandas Pendentes (Apps Script)', () => {
       linkGmail: 'https://mail.google.com/x',
       anexos: [{ nome: 'oficio.pdf', url: 'https://drive/x' }],
     });
+  });
+
+  test('e-mail direto: quem mandou é o remetente da mensagem, não o "De:" de texto citado', () => {
+    const item = motor.pendenteDoEmail({
+      assunto: 'RES: Escolta',
+      corpo: 'Ciente.\n\nDe: P/3 <8bpmmp3@gmail.com>',
+      remetente: ' Fulano <fulano@pm.sp.gov.br> ',
+      dataEntrada: '2026-12-09',
+      recebidoEm: '',
+    });
+    expect(item.remetente).toBe('Fulano <fulano@pm.sp.gov.br>');
   });
 
   test('e-mail enorme é cortado com aviso', () => {

@@ -288,3 +288,42 @@ test('Administrador cadastra e-mails; no e-mail a pessoa escolhe da lista ou esc
   await cadastro.locator('.item-contato', { hasText: grupo }).getByRole('button', { name: 'Excluir' }).click();
   await expect(cadastro.getByText(grupo)).toHaveCount(0);
 });
+
+test('Administrador bloqueia e desbloqueia remetentes das Demandas Pendentes', async ({ page }, info) => {
+  const a = `bloq.${info.project.name}.${Date.now()}@loja.com`;
+  const dominio = `@${info.project.name}${Date.now()}.com`;
+  await entrar(page, 'p3', SENHA_TESTE);
+  await irPara(page, /Administrador/);
+  await page.getByLabel(/Senha do Administrador/).fill(SENHA_TESTE);
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Administrador' }).getByRole('link', { name: 'E-mails bloqueados' }).click();
+
+  const bloqueio = page.getByRole('region', { name: 'E-mails bloqueados' });
+  await bloqueio.getByRole('button', { name: 'Bloquear', exact: true }).click();
+  await expect(bloqueio.getByText('Informe o e-mail (ou o domínio, começando com @).')).toBeVisible();
+  await bloqueio.getByLabel(/^E-mail ou domínio/).fill(`${a}; sem-dominio@pm`);
+  await bloqueio.getByRole('button', { name: 'Bloquear', exact: true }).click();
+  await expect(bloqueio.getByText('E-mail inválido: sem-dominio@pm (confira o @ e o domínio).')).toBeVisible();
+
+  // Vários de uma vez, separados por ";": endereço inteiro e domínio todo.
+  await bloqueio.getByLabel(/^E-mail ou domínio/).fill(`${a.toUpperCase()}; ${dominio}`);
+  expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
+  await bloqueio.getByRole('button', { name: 'Bloquear', exact: true }).click();
+  await expect(bloqueio.getByRole('status')).toHaveText('2 e-mails bloqueados.');
+  await expect(bloqueio.getByLabel(/^E-mail ou domínio/)).toHaveValue('');
+  await expect(bloqueio.locator('.item-contato', { hasText: a })).toBeVisible();
+  await expect(bloqueio.locator('.item-contato', { hasText: dominio })).toBeVisible();
+  expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
+
+  await bloqueio.getByLabel(/^E-mail ou domínio/).fill(a);
+  await bloqueio.getByRole('button', { name: 'Bloquear', exact: true }).click();
+  await expect(bloqueio.getByText('Este e-mail já está bloqueado.')).toBeVisible();
+
+  // Desbloquear (limpa o que o teste criou).
+  for (const item of [a, dominio]) {
+    page.once('dialog', (d) => void d.accept());
+    await bloqueio.locator('.item-contato', { hasText: item }).getByRole('button', { name: 'Desbloquear' }).click();
+    await expect(bloqueio.locator('.item-contato', { hasText: item })).toHaveCount(0);
+  }
+  await expect(bloqueio.getByRole('status')).toHaveText('E-mail desbloqueado.');
+});

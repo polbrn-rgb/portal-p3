@@ -1,12 +1,15 @@
 // Parte do motor do Portal P3 (Apps Script). Todos os arquivos .gs do projeto dividem o mesmo escopo:
 // as funções daqui chamam as do Motor.gs, do Logica.gs e dos outros arquivos. Publicado pelo GitHub (veja LEIAME.md).
 
-// ---------- E-mails do funcional -> aba Demandas Pendentes ----------
+// ---------- E-mails recebidos no Gmail do portal -> aba Demandas Pendentes ----------
 
 var FOLGA_EMAILS_MS = 10 * 60 * 1000;
+var MAX_CONVERSAS_EMAILS = 200; // por rodada (de 50 em 50)
 
 /**
- * Traz os e-mails que a caixa funcional encaminhou desde a última busca.
+ * Traz os e-mails que chegaram no Gmail do portal desde a última busca: de qualquer remetente, menos os que o
+ * próprio portal mandou, os avisos do sistema e os bloqueados pelo Administrador (entradaDoEmail, no Logica.gs).
+ * Os encaminhados pela funcional que são cópia do próprio portal também não entram.
  * Cada e-mail vira um documento com id fixo ("email_" + id da mensagem): nunca entra duas vezes.
  * Se algum falhar, a marca de tempo não avança e a próxima rodada tenta de novo.
  */
@@ -15,25 +18,41 @@ function importarEmails_() {
   var agora = Date.now();
   // Primeira vez: busca as últimas 24 horas.
   var desde = (Number(props.getProperty('EMAILS_DESDE')) || agora - 24 * 3600 * 1000) - FOLGA_EMAILS_MS;
-  var busca = 'from:' + CONFIG_P3.EMAIL_FUNCIONAL + ' after:' + Math.floor(desde / 1000) + ' -in:trash -in:spam';
+  var busca = 'after:' + Math.floor(desde / 1000) + ' -in:trash -in:spam';
   var etiqueta = GmailApp.getUserLabelByName(CONFIG_P3.ETIQUETA_GMAIL) || GmailApp.createLabel(CONFIG_P3.ETIQUETA_GMAIL);
+  var bloqueados = null; // lido do banco só quando aparece e-mail
   var erros = [];
   var novos = 0;
-  GmailApp.search(busca, 0, 50).forEach(function (conversa) {
-    conversa.getMessages().forEach(function (msg) {
-      if (msg.getDate().getTime() < desde || !ehDoFuncional(msg.getFrom(), CONFIG_P3.EMAIL_FUNCIONAL)) return;
-      if (ehCopiaDoPortal_(msg)) return;
-      try {
-        if (importarEmail_(msg, conversa)) novos++;
-      } catch (e) {
-        erros.push(msg.getSubject() + ': ' + e.message);
-      }
+  for (var inicio = 0; inicio < MAX_CONVERSAS_EMAILS; inicio += 50) {
+    var conversas = GmailApp.search(busca, inicio, 50);
+    conversas.forEach(function (conversa) {
+      var trouxe = false;
+      conversa.getMessages().forEach(function (msg) {
+        if (msg.getDate().getTime() < desde) return;
+        if (bloqueados === null) bloqueados = lerBloqueados_();
+        var corpo = msg.getPlainBody();
+        var entrada = entradaDoEmail(msg.getFrom(), corpo, CONFIG_P3, bloqueados);
+        if (entrada === 'ignorar' || (entrada === 'encaminhado' && ehCopiaDoPortal_(msg))) return;
+        trouxe = true;
+        try {
+          if (importarEmail_(msg, conversa, corpo, entrada === 'direto' ? msg.getFrom() : '')) novos++;
+        } catch (e) {
+          erros.push(msg.getSubject() + ': ' + e.message);
+        }
+      });
+      if (trouxe) conversa.addLabel(etiqueta);
     });
-    conversa.addLabel(etiqueta);
-  });
+    if (conversas.length < 50) break;
+  }
   if (erros.length) throw new Error(erros.join(' | '));
   props.setProperty('EMAILS_DESDE', String(agora));
   return novos;
+}
+
+/** Remetentes bloqueados na aba Administrador > E-mails bloqueados (config/emailsBloqueados). */
+function lerBloqueados_() {
+  var d = obterDoc_('config/emailsBloqueados');
+  return d && Array.isArray(d.itens) ? d.itens : [];
 }
 
 /** Cópia de e-mail que o próprio Gmail da P/3 mandou para a funcional (não volta para as pendentes). */
@@ -56,13 +75,14 @@ function caminhoDocs_() {
 }
 
 /** true = entrou agora; false = já estava no portal. */
-function importarEmail_(msg, conversa) {
+function importarEmail_(msg, conversa, corpo, remetente) {
   var id = 'email_' + msg.getId();
   var existe = firestore_('get', caminhoDocs_() + '/caixaEntrada/' + id + '?mask.fieldPaths=status');
   if (existe.status === 200) return false;
   var item = pendenteDoEmail({
     assunto: msg.getSubject(),
-    corpo: msg.getPlainBody(),
+    corpo: corpo,
+    remetente: remetente,
     dataEntrada: Utilities.formatDate(msg.getDate(), 'America/Sao_Paulo', 'yyyy-MM-dd'),
     recebidoEm: msg.getDate().toISOString(),
     link: conversa.getPermalink()

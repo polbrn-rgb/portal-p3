@@ -4,7 +4,7 @@
  */
 
 /** Tem que ser igual ao VERSAO_MOTOR do Motor.gs (o diagnóstico confere: cole sempre os dois juntos). */
-var VERSAO_LOGICA = '2026-12-08';
+var VERSAO_LOGICA = '2026-12-09';
 
 var SIGLAS_P3 = {
   TODAS: 'TODAS', '1cia': '1ª CIA', '2cia': '2ª CIA', '3cia': '3ª CIA', '4cia': '4ª CIA', '5cia': '5ª CIA',
@@ -118,7 +118,7 @@ function jsParaValor(x) {
   return { mapValue: { fields: fields } };
 }
 
-// ---------- E-mails encaminhados do funcional -> aba Demandas Pendentes ----------
+// ---------- E-mails recebidos no Gmail do portal -> aba Demandas Pendentes ----------
 
 /** "Fulano <8BPMMP3@policiamilitar.sp.gov.br>" -> "8bpmmp3@policiamilitar.sp.gov.br" */
 function enderecoEmail(de) {
@@ -129,6 +129,35 @@ function enderecoEmail(de) {
 /** Só entra no portal o que foi encaminhado pela caixa funcional. */
 function ehDoFuncional(de, funcional) {
   return enderecoEmail(de) === String(funcional || '').trim().toLowerCase();
+}
+
+/**
+ * Remetente bloqueado (endereço inteiro ou "@dominio" para o domínio todo)?
+ * Mesma regra da aba Administrador > E-mails bloqueados (src/domain/emailBloqueado.ts).
+ */
+function emailBloqueado(enderecos, lista) {
+  var itens = (lista || []).map(function (x) { return String(x || '').trim().toLowerCase(); }).filter(Boolean);
+  return (enderecos || []).some(function (e) {
+    var end = String(e || '').trim().toLowerCase();
+    if (!end) return false;
+    return itens.some(function (b) { return b.charAt(0) === '@' ? end.slice(-b.length) === b : end === b; });
+  });
+}
+
+/**
+ * O que fazer com um e-mail que chegou no Gmail do portal:
+ * 'ignorar' = o próprio portal mandou, aviso automático do sistema (REMETENTES_IGNORADOS) ou remetente bloqueado
+ * pelo Administrador (vale também para o remetente original de um e-mail encaminhado pela funcional);
+ * 'encaminhado' = veio da caixa funcional (o motor ainda confere se é cópia do próprio portal);
+ * 'direto' = qualquer outro remetente: entra nas Demandas Pendentes.
+ */
+function entradaDoEmail(de, corpo, cfg, bloqueados) {
+  var endereco = enderecoEmail(de);
+  var portal = String(cfg.EMAIL_PORTAL || '').trim().toLowerCase();
+  if (!endereco || endereco.replace(/\+[^@]*@/, '@') === portal) return 'ignorar';
+  if (emailBloqueado([endereco], (cfg.REMETENTES_IGNORADOS || []).concat(bloqueados || []))) return 'ignorar';
+  if (!ehDoFuncional(de, cfg.EMAIL_FUNCIONAL)) return 'direto';
+  return emailBloqueado([enderecoNoTexto(remetenteOriginal(corpo))], bloqueados) ? 'ignorar' : 'encaminhado';
 }
 
 /** Tira "ENC:", "Fwd:", "FW:" e "TR:" do começo do assunto. */
@@ -215,7 +244,8 @@ function pendenteDoEmail(m, anexos) {
     recebidoEm: m.recebidoEm,
     assunto: limparAssunto(m.assunto),
     texto: limparTexto(m.corpo),
-    remetente: remetenteOriginal(m.corpo),
+    // E-mail direto: quem mandou; encaminhado pela funcional: o "De:" do texto encaminhado.
+    remetente: m.remetente ? String(m.remetente).trim() : remetenteOriginal(m.corpo),
     linkGmail: m.link || '',
     anexos: anexos || []
   };

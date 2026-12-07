@@ -13,7 +13,7 @@
  */
 
 /** Tem que ser igual ao VERSAO_LOGICA do Logica.gs (o diagnóstico confere: cole sempre os dois juntos). */
-var VERSAO_MOTOR = '2026-12-08';
+var VERSAO_MOTOR = '2026-12-09';
 var CONFIG_P3 = {
   PROJETO: 'portal-p3',
   AGENDA_CFP: '3be42784b6e4ea29cd4d52fab39246f1bc670a94b01486464a4e904a85945506@group.calendar.google.com',
@@ -21,8 +21,13 @@ var CONFIG_P3 = {
   PLANILHA_OPERACOES: '1cY1jbA7AGNLN66tTqH0CyuwHe9X-Xz_DVdcv0xWjado', // Numerador 2026 (aba "Operações")
   ABA_OPERACOES: 'Operações',
   POR_RODADA: 10,
-  // Demandas Pendentes: só entram e-mails encaminhados por esta caixa
+  // Demandas Pendentes: entra todo e-mail recebido no Gmail do portal, menos os bloqueados (aba Administrador >
+  // E-mails bloqueados) e os REMETENTES_IGNORADOS. Os encaminhados por esta caixa funcional usam o "De:" do texto.
   EMAIL_FUNCIONAL: '8bpmmp3@policiamilitar.sp.gov.br',
+  // Avisos automáticos que chegam no Gmail do portal e nunca são demanda ("@dominio" = o domínio todo):
+  // link de "Esqueci a senha" do portal, alertas da conta Google, falhas do motor e e-mail que voltou.
+  REMETENTES_IGNORADOS: ['@portal-p3.firebaseapp.com', 'no-reply@accounts.google.com',
+    'apps-scripts-notifications@google.com', 'mailer-daemon@googlemail.com'],
   // Cópias que o portal manda para a funcional e que voltam encaminhadas: não entram nas Demandas Pendentes
   EMAIL_PORTAL: '8bpmmp3@gmail.com',
   NOME_PORTAL: 'P/3 - 8º BPM/M', // nome com que o portal envia os e-mails
@@ -141,8 +146,8 @@ function diagnostico() {
     if (!n) throw new Error('não instalado: rode instalarAutomacao');
     return 'instalado';
   });
-  ok('E-mails do funcional (últimos 2 dias)', function () {
-    return GmailApp.search('from:' + CONFIG_P3.EMAIL_FUNCIONAL + ' newer_than:2d', 0, 50).length + ' conversa(s)';
+  ok('E-mails recebidos (últimos 2 dias)', function () {
+    return GmailApp.search('newer_than:2d -in:trash -in:spam -from:me', 0, 50).length + ' conversa(s)';
   });
   ok('Modelo de resultados', function () { return DriveApp.getFileById(CONFIG_P3.PLANILHA_RESULTADO_MODELO).getName(); });
   ok('Banco de efetivo', function () { return SpreadsheetApp.openById(CONFIG_P3.PLANILHA_EFETIVO).getName(); });

@@ -4,7 +4,7 @@ import { TAMANHO_MAXIMO_PDF, type ArquivoRef } from './icc';
 import type { Origem } from './listas';
 
 // Aba "Demandas Pendentes": o que chegou para a P/3 e ainda não ganhou número no Numerador.
-// E-mail: o Apps Script traz os encaminhados pela caixa funcional. SEI e Ordem Verbal: a P/3 lança.
+// E-mail: o Apps Script traz os recebidos no Gmail do portal (menos os bloqueados). SEI e Ordem Verbal: a P/3 lança.
 
 export type TipoPendente = 'email' | 'sei' | 'ordem_verbal';
 export type StatusPendente = 'pendente' | 'destinada' | 'descartada';

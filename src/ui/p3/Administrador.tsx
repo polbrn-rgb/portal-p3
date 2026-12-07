@@ -42,6 +42,7 @@ import { entrarAdmin, sairAdmin } from '../../lib/appAdmin';
 import { db as dbPrincipal } from '../../lib/firebase';
 import { AdminProducao } from './AdminProducao';
 import { AdminAcessos } from './AdminAcessos';
+import { AdminEmailsBloqueados } from './AdminEmailsBloqueados';
 import { AdminModelosEmail } from './AdminModelosEmail';
 import { cutucarMotor } from '../../lib/motor';
 import { useAoVivo } from '../../lib/useAoVivo';
@@ -58,7 +59,7 @@ function motivo(falha: unknown): string {
   return `Erro: ${codigo || (falha as Error)?.message || 'desconhecido'}.`;
 }
 
-type SubAbaAdmin = 'numeracao' | 'acessos' | 'listas' | 'assinaturas' | 'modelosEmail' | 'producao' | 'zerar';
+type SubAbaAdmin = 'numeracao' | 'acessos' | 'listas' | 'assinaturas' | 'modelosEmail' | 'bloqueados' | 'producao' | 'zerar';
 
 const SUBABAS: { id: SubAbaAdmin; href: string; rotulo: string }[] = [
   { id: 'numeracao', href: '#/admin', rotulo: 'Numeração' },
@@ -66,6 +67,7 @@ const SUBABAS: { id: SubAbaAdmin; href: string; rotulo: string }[] = [
   { id: 'listas', href: '#/admin/listas', rotulo: 'Listas do numerador' },
   { id: 'assinaturas', href: '#/admin/assinaturas', rotulo: 'Assinaturas de e-mail' },
   { id: 'modelosEmail', href: '#/admin/modelos-email', rotulo: 'Modelos de e-mail' },
+  { id: 'bloqueados', href: '#/admin/emails-bloqueados', rotulo: 'E-mails bloqueados' },
   { id: 'producao', href: '#/admin/producao', rotulo: 'Pré-preenchimento' },
   { id: 'zerar', href: '#/admin/zerar', rotulo: 'Zerar portal' },
 ];
@@ -75,6 +77,7 @@ export function subAbaAdmin(rota: string): SubAbaAdmin {
   if (rota === '#/admin/listas') return 'listas';
   if (rota === '#/admin/assinaturas') return 'assinaturas';
   if (rota === '#/admin/modelos-email') return 'modelosEmail';
+  if (rota === '#/admin/emails-bloqueados') return 'bloqueados';
   if (rota === '#/admin/zerar') return 'zerar';
   if (rota === '#/admin/producao') return 'producao';
   return 'numeracao';
@@ -120,6 +123,7 @@ function ConteudoAdmin({ db, ativa }: { db: Firestore; ativa: SubAbaAdmin }) {
   if (ativa === 'producao') return <AdminProducao db={db} />;
   if (ativa === 'acessos') return <AdminAcessos db={db} />;
   if (ativa === 'modelosEmail') return <AdminModelosEmail db={db} />;
+  if (ativa === 'bloqueados') return <AdminEmailsBloqueados db={db} />;
   if (ativa === 'assinaturas') return <Assinaturas db={db} responsaveis={conhecidos(listas.valor ?? listasPadrao(), 'responsaveis')} />;
   return <Numeracao db={db} tipos={tipos} />;
 }
