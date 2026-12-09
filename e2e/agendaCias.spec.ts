@@ -15,7 +15,7 @@ test('Agenda das Cias: prazo da P/3 aparece na Cia certa e o evento da Cia fica 
   await entrar(page, 'p3', SENHA_TESTE);
   await page.getByRole('link', { name: '+ Nova demanda' }).click();
   await page.getByLabel('Demanda (resumo)').fill(assunto);
-  await page.getByLabel('Categoria').selectOption('Escoltas');
+  await page.getByLabel('Categoria').selectOption('Pedidos de Policiamento');
   await marcarDestino(page, '5ª CIA');
   await page.getByLabel('Prazo Cia').fill(prazo);
   await page.getByLabel('Prazo CPA').fill(prazo);

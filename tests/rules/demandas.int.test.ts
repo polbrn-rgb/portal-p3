@@ -215,3 +215,21 @@ describe('Painel estatístico: demandas do ano', () => {
     expect(numeros(await demandasDoAno(db, 2026, true))).toEqual([nova]); // Atualizar
   });
 });
+
+describe('escolta', () => {
+  const escolta = (cia: '2cia' | 'ft') => ({ nome: 'FULANO', oficio: '798/26', data: '2026-12-11', horario: '07h30', cia });
+
+  test('grava a escolta para o motor e anda o rodízio; a FT não anda', async () => {
+    const { numero } = await criarDemandaNumerada(db, { ...dados(), categoria: 'Escoltas', destinos: ['2cia'] }, undefined, escolta('2cia'));
+    expect(await obterDemanda(db, String(numero))).toMatchObject({ escolta: escolta('2cia'), escoltaPendente: true });
+    expect((await getDoc(doc(db, 'config/escolta'))).data()).toEqual({ ultimaCia: '2cia' });
+    await criarDemandaNumerada(db, { ...dados(), categoria: 'Escoltas', destinos: ['ft'] }, undefined, escolta('ft'));
+    expect((await getDoc(doc(db, 'config/escolta'))).data()).toEqual({ ultimaCia: '2cia' });
+  });
+
+  test('demanda comum não ganha campos de escolta', async () => {
+    const { numero } = await criarDemandaNumerada(db, dados());
+    expect(await obterDemanda(db, String(numero))).not.toHaveProperty('escoltaPendente');
+    expect((await getDoc(doc(db, 'config/escolta'))).exists()).toBe(false);
+  });
+});

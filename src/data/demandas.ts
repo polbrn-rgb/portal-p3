@@ -27,6 +27,7 @@ import {
   STATUS_ATIVOS,
   type Encaminhamento,
 } from '../domain/encaminhamento';
+import { ULTIMA_CIA_INICIAL, type Escolta } from '../domain/escolta';
 import { ehOperacao } from '../domain/operacao';
 import { formatarNumeroDocumento, idContadorTipo, anoDe, ID_CONTADOR_GERAL, usaNumeracaoPorTipo } from '../domain/numeracao';
 import { UNIDADES, unidadesParaEncaminhar } from '../domain/unidades';
@@ -39,6 +40,11 @@ export const TAMANHO_PAGINA = 30;
 
 export function paraDemanda(s: QueryDocumentSnapshot): Demanda {
   return { ...(s.data() as Omit<Demanda, 'id'>), id: s.id };
+}
+
+/** Última Cia do rodízio das escoltas (config/escolta), ao vivo. */
+export function observarUltimaCia(db: Firestore, ok: (cia: string) => void, erro: (e: Error) => void): () => void {
+  return onSnapshot(doc(db, 'config', 'escolta'), (s) => ok(s.exists() ? String(s.data().ultimaCia) : ULTIMA_CIA_INICIAL), erro);
 }
 
 /** Duas pessoas deram destino à mesma pendente: a segunda é avisada e nada é gravado. */
@@ -66,6 +72,7 @@ export async function criarDemandaNumerada(
   db: Firestore,
   dados: DadosDemanda,
   pendenteId?: string,
+  escolta?: Escolta,
 ): Promise<{ numero: number; numeroDocumento?: string }> {
   return repetirSeConcorrencia(() => runTransaction(db, async (tx) => {
     const refContador = doc(db, 'contadores', ID_CONTADOR_GERAL);
@@ -94,6 +101,8 @@ export async function criarDemandaNumerada(
       numero,
       ...(numeroDocumento ? { numeroDocumento } : {}),
       ...arquivo,
+      // Escolta: o motor grava a linha na planilha "Escolta de Preso" e desliga o escoltaPendente.
+      ...(escolta ? { escolta, escoltaPendente: true } : {}),
       status: 'em_aberto',
       automacaoPendente: precisaAutomacao(dados),
       // Toda demanda nasce com o campo: se virar operação (agora ou ao editar), já aparece no checklist.
@@ -106,6 +115,8 @@ export async function criarDemandaNumerada(
       em: serverTimestamp(),
       ...(pendenteId ? { pendenteId } : {}),
     });
+    // A FT (escolta especial) não conta no rodízio das Cias.
+    if (escolta && escolta.cia !== 'ft') tx.set(doc(db, 'config', 'escolta'), { ultimaCia: escolta.cia });
     if (refPendente) {
       tx.update(refPendente, { status: 'destinada', numeroDemanda: numero, resolvidoEm: serverTimestamp() });
     }

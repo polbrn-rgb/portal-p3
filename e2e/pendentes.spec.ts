@@ -35,7 +35,7 @@ test('SEI lançado nas pendentes ganha destino e vai para o Numerador', async ({
   await expect(page.getByLabel('Nº do processo SEI')).toHaveValue('006.00000099/2026-01');
   await expect(page.getByLabel('Demanda (resumo)')).toHaveValue(assunto);
   expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
-  await page.getByLabel('Categoria').selectOption('Escoltas');
+  await page.getByLabel('Categoria').selectOption('Pedidos de Policiamento');
   await page.getByRole('button', { name: 'Salvar' }).click();
 
   await expect(page.getByRole('status')).toContainText('Demanda registrada');
@@ -44,7 +44,7 @@ test('SEI lançado nas pendentes ganha destino e vai para o Numerador', async ({
   await expect(page.getByRole('article', { name: assunto })).toHaveCount(0);
 
   await irPara(page, 'Numerador');
-  await expect(page.getByRole('link', { name: new RegExp(assunto) })).toContainText('Escoltas');
+  await expect(page.getByRole('link', { name: new RegExp(assunto) })).toContainText('Pedidos de Policiamento');
 });
 
 test('Ordem Verbal pede quem deu a ordem e leva isso para a demanda', async ({ page }, info) => {
@@ -68,7 +68,7 @@ test('Ordem Verbal pede quem deu a ordem e leva isso para a demanda', async ({ p
   await expect(page.getByLabel('Nº da origem')).toHaveCount(0);
 
   // No Numerador da P/3 a linha "Ordem verbal de …" não aparece mais embaixo do número.
-  await page.getByLabel('Categoria').selectOption('Escoltas');
+  await page.getByLabel('Categoria').selectOption('Pedidos de Policiamento');
   await page.getByRole('button', { name: 'Salvar' }).click();
   await page.getByRole('link', { name: 'Ver lista' }).click();
   const item = page.getByRole('link', { name: new RegExp(ordem) });

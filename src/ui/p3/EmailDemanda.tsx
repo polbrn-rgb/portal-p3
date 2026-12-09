@@ -13,6 +13,7 @@ import {
   type ConteudoEmail,
   type DadosEmail,
   type EmailEnviado,
+  type EmailExtra,
   type ErrosEmail,
 } from '../../domain/email';
 import {
@@ -31,6 +32,7 @@ import {
 } from '../../domain/modeloEmail';
 import { erroDosAnexos } from '../../domain/anexoEmail';
 import { type Pendente } from '../../domain/pendente';
+import { emailEscolta, type CiaEscolta } from '../../domain/escolta';
 import { AnexosEmail } from './AnexosEmail';
 import { desenharAssinatura } from '../../lib/assinatura';
 import { db } from '../../lib/firebase';
@@ -59,6 +61,8 @@ export type RascunhoEmail = {
   faltaAssinatura: string;
   original?: ConteudoEmail['original'];
   gmailId?: string;
+  /** E-mail de escolta: remetente, título, assunto e linha do anexo próprios. */
+  extra?: EmailExtra;
 };
 
 /** Antes de salvar: erros dos campos e o aviso geral ('' = pode enviar). */
@@ -80,6 +84,8 @@ type Props = {
   rascunho: RascunhoEmail | null;
   aoMudar: Dispatch<SetStateAction<RascunhoEmail | null>>;
   erros: ErrosEmail;
+  /** Categoria Escoltas: aparece o botão "E-mail de Escolta" (para a Cia da vez, com o ofício anexo). */
+  escolta?: { cia: CiaEscolta; oficio: string; pdf: File | null };
 };
 
 export function EmailDemanda(p: Props) {
@@ -115,6 +121,36 @@ export function EmailDemanda(p: Props) {
   const doEmail = pendente?.tipo === 'email';
   const modos = MODOS_EMAIL.filter((m) => m === 'novo' || doEmail);
   const listaModelos = modelos.valor ?? [];
+
+  // E-mail de escolta aberto: acompanha a Cia (FT marcada/desmarcada), o nº do ofício e o PDF escolhido depois.
+  const esc = p.escolta;
+  useEffect(() => {
+    if (!esc) return;
+    const e = emailEscolta(esc.cia, esc.oficio);
+    aoMudar((a) =>
+      a?.extra
+        ? { ...a, fonte: { ao: e.ao, corpo: e.corpo }, extra: e.extra, arquivos: esc.pdf && !a.gmailId && !a.arquivos.includes(esc.pdf) ? [...a.arquivos, esc.pdf] : a.arquivos }
+        : a,
+    );
+  }, [esc?.cia, esc?.oficio, esc?.pdf, aoMudar]);
+
+  /** O ofício vai junto: os anexos do e-mail que chegou (pelo Gmail) ou o PDF escolhido no campo da escolta. */
+  function abrirEscolta(e: NonNullable<Props['escolta']>) {
+    const gmailId = gmailIdDaPendente(pendente) || undefined;
+    const t = emailEscolta(e.cia, e.oficio);
+    p.aoMudar({
+      modo: gmailId ? 'encaminhar' : 'novo',
+      modeloId: 'escolta',
+      fonte: { ao: t.ao, corpo: t.corpo },
+      preenchido: { ao: '', corpo: '' },
+      dados: { para: '', cc: EMAIL_FUNCIONAL, ao: '', assunto: '', corpo: '', transmissor: p.responsaveis.includes(p.demanda.responsavel) ? p.demanda.responsavel : '', anexarPlanilha: false },
+      arquivos: !gmailId && e.pdf ? [e.pdf] : [],
+      imagens: { chefe: '', transmissor: '' },
+      faltaAssinatura: '',
+      gmailId,
+      extra: t.extra,
+    });
+  }
 
   function abrir(modo: ModoEmail) {
     const modelo = modelosDoModo(listaModelos, modo)[0];
@@ -161,6 +197,11 @@ export function EmailDemanda(p: Props) {
               {ROTULO_MODO[m]}
             </button>
           ))}
+          {p.escolta && (
+            <button className="botao secundario" type="button" onClick={() => abrirEscolta(p.escolta!)}>
+              🚓 E-mail de Escolta
+            </button>
+          )}
         </div>
       ) : (
         <Compor
@@ -231,11 +272,12 @@ function Compor(
           assunto: assunto || '(preencha a Demanda)',
           corpo: aplicarModelo(r.dados.corpo, vars),
           ...(r.original && r.modo !== 'novo' ? { original: r.original } : {}),
+          ...r.extra,
         },
         r.imagens,
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [numero, titulo, assunto, d.numeroOrigem, d.tipoSaida, r.dados.ao, r.dados.corpo, r.original, r.modo, r.imagens],
+    [numero, titulo, assunto, d.numeroOrigem, d.tipoSaida, r.dados.ao, r.dados.corpo, r.original, r.modo, r.imagens, r.extra],
   );
 
   // Abriu antes de os modelos carregarem: aplica o primeiro quando chegarem (só se nada foi escrito ainda).
@@ -281,16 +323,18 @@ function Compor(
           ✕ Não enviar e-mail
         </button>
       </div>
-      <Campo rotulo="Modelo">
-        <select value={r.modeloId} onChange={(e) => escolherModelo(e.target.value)}>
-          <option value="">Sem modelo (escrever)</option>
-          {p.modelos.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.nome}
-            </option>
-          ))}
-        </select>
-      </Campo>
+      {!r.extra && (
+        <Campo rotulo="Modelo">
+          <select value={r.modeloId} onChange={(e) => escolherModelo(e.target.value)}>
+            <option value="">Sem modelo (escrever)</option>
+            {p.modelos.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.nome}
+              </option>
+            ))}
+          </select>
+        </Campo>
+      )}
       <Campo rotulo="Para" obrigatorio erro={p.erros.para}>
         <input type="text" inputMode="email" autoComplete="off" value={r.dados.para} onChange={(e) => mudar('para', e.target.value)} />
       </Campo>
@@ -307,7 +351,7 @@ function Compor(
         <textarea rows={5} value={r.dados.corpo} onChange={(e) => mudar('corpo', e.target.value)} />
       </Campo>
       <p className="ajuda-pendentes">
-        O texto já vem com os dados da demanda e pode ser editado. O assunto é a Demanda (resumo).
+        O texto já vem com os dados da demanda e pode ser editado.{r.extra ? '' : ' O assunto é a Demanda (resumo).'}
         {!d.numero && ' O nº com ____ é preenchido ao salvar.'}
       </p>
       <Campo rotulo="Transmitido por" obrigatorio erro={p.erros.transmissor}>
@@ -327,7 +371,7 @@ function Compor(
       <details className="previa-email">
         <summary>Prévia {d.numero ? '' : '(o nº sai do Numerador ao salvar)'}</summary>
         <p className="pendente-detalhe">
-          Assunto: {titulo} Nº {numero} - {assunto}
+          Assunto: {r.extra?.titulo ?? titulo} Nº {numero} - {r.extra?.assunto ?? assunto}
         </p>
         <div className="previa-email-corpo" dangerouslySetInnerHTML={{ __html: previa }} />
       </details>

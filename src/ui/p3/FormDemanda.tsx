@@ -5,6 +5,7 @@ import {
   ConflitoEdicao,
   criarDemandaNumerada,
   obterDemanda,
+  observarUltimaCia,
   PendenteJaResolvida,
 } from '../../data/demandas';
 import { obterPendente } from '../../data/pendentes';
@@ -41,6 +42,9 @@ import { enviarEmailDemanda } from '../../data/emails';
 import type { ErrosEmail } from '../../domain/email';
 import { conferirRascunho, EmailDemanda, type RascunhoEmail } from './EmailDemanda';
 import { Campo } from '../Campo';
+import { ciaDaEscolta, escoltaVazia, montarEscolta, validarEscolta, type DadosEscolta, type ErrosEscolta } from '../../domain/escolta';
+import { useAoVivo } from '../../lib/useAoVivo';
+import { CamposEscolta } from './CamposEscolta';
 
 export function NovaDemanda() {
   return <FormDemanda />;
@@ -211,6 +215,13 @@ function FormDemanda({ existente, pendente }: { existente?: Demanda; pendente?: 
   const [salvando, setSalvando] = useState(false);
   const [erroGeral, setErroGeral] = useState('');
   const [conflito, setConflito] = useState(false);
+  // Categoria Escoltas (só na demanda nova): linha da planilha "Escolta de Preso" e o rodízio das Cias.
+  const [escolta, setEscolta] = useState<DadosEscolta>(escoltaVazia);
+  const [errosEscolta, setErrosEscolta] = useState<ErrosEscolta>({});
+  const [oficioPdf, setOficioPdf] = useState<File | null>(null);
+  const comEscolta = !existente && dados.categoria === 'Escoltas';
+  const ultimaCia = useAoVivo<string>((ok, erro) => (comEscolta ? observarUltimaCia(db, ok, erro) : () => undefined), [comEscolta]).valor;
+  const ciaEscolta = ultimaCia === undefined ? undefined : ciaDaEscolta(escolta, ultimaCia);
 
   function mudar<K extends keyof DadosDemanda>(campo: K, valor: DadosDemanda[K]) {
     setDados((d) => ({ ...d, [campo]: valor }));
@@ -225,14 +236,18 @@ function FormDemanda({ existente, pendente }: { existente?: Demanda; pendente?: 
 
   async function salvar(evento: FormEvent) {
     evento.preventDefault();
-    const limpo = normalizarDemanda(dados);
+    // A Cia da escolta entra sozinha nos destinos.
+    const limpo = normalizarDemanda(comEscolta && ciaEscolta ? { ...dados, destinos: [...dados.destinos, ciaEscolta] } : dados);
     const encontrados = validarDemanda(limpo, listas);
+    const escoltaErros = comEscolta ? validarEscolta(escolta) : {};
     setErros(encontrados);
+    setErrosEscolta(escoltaErros);
     setErroGeral('');
     const email = rascunho ? conferirRascunho(rascunho) : null;
     setErrosEmail(email?.erros ?? {});
     const emailComProblema = Boolean(email && (Object.keys(email.erros).length > 0 || email.anexos || email.geral));
-    if (Object.keys(encontrados).length > 0 || emailComProblema) {
+    if (comEscolta && !ciaEscolta) return setErroGeral('Aguarde: carregando o rodízio das escoltas…');
+    if (Object.keys(encontrados).length > 0 || Object.keys(escoltaErros).length > 0 || emailComProblema) {
       setErroGeral(email?.geral && Object.keys(encontrados).length === 0 ? email.geral : 'Confira os campos destacados.');
       return;
     }
@@ -257,8 +272,8 @@ function FormDemanda({ existente, pendente }: { existente?: Demanda; pendente?: 
         }
         irPara('#/demandas');
       } else {
-        const gerado = await criarDemandaNumerada(db, limpo, pendente?.id);
-        if (precisaAutomacao(limpo)) cutucarMotor();
+        const gerado = await criarDemandaNumerada(db, limpo, pendente?.id, comEscolta ? montarEscolta(escolta, ultimaCia) : undefined);
+        if (precisaAutomacao(limpo) || comEscolta) cutucarMotor();
         let aviso: string | undefined;
         if (rascunho) {
           aviso = (await colocarEmailNaFila(rascunho, { ...limpo, ...gerado }))
@@ -293,6 +308,7 @@ function FormDemanda({ existente, pendente }: { existente?: Demanda; pendente?: 
         gmailId: r.gmailId,
         imagens: r.imagens,
         arquivos: r.arquivos,
+        extra: r.extra,
       });
       cutucarMotor();
       setRascunho(null);
@@ -325,6 +341,8 @@ function FormDemanda({ existente, pendente }: { existente?: Demanda; pendente?: 
         aoNova={() => {
           setDados(novaComResponsavel());
           setErros({});
+          setEscolta(escoltaVazia());
+          setOficioPdf(null);
           setRascunho(null);
           setRegistrada(null);
         }}
@@ -518,7 +536,19 @@ function FormDemanda({ existente, pendente }: { existente?: Demanda; pendente?: 
         </div>
       </fieldset>
 
+      {comEscolta && (
+        <CamposEscolta
+          valor={escolta}
+          erros={errosEscolta}
+          cia={ciaEscolta}
+          arquivoId={pendente?.arquivo?.id}
+          aoMudar={(parte) => setEscolta((e) => ({ ...e, ...parte }))}
+          aoEscolherPdf={setOficioPdf}
+        />
+      )}
+
       <EmailDemanda
+        escolta={comEscolta && ciaEscolta ? { cia: ciaEscolta, oficio: escolta.oficio, pdf: oficioPdf } : undefined}
         demanda={{ ...dados, numero: existente?.numero, numeroDocumento: existente?.numeroDocumento }}
         pendente={pendente}
         pendenteId={existente?.pendenteId}
