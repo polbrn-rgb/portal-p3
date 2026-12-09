@@ -12,7 +12,7 @@ type Arquivo = { tipo?: string; partes: number };
 
 function montar(
   fila: { id: string; dados: Pedido }[],
-  opcoes: { original?: { anexos: string[] } | null; arquivos?: Record<string, Arquivo> } = {},
+  opcoes: { original?: { anexos: string[] } | null; arquivos?: Record<string, Arquivo>; thread?: null } = {},
 ) {
   const gravacoes: { caminho: string; campos: Record<string, unknown> }[] = [];
   const enviados: { para: string; assunto: string; opcoes: { attachments: { nome: string; tipo: string }[]; cc: string; name: string } }[] = [];
@@ -34,7 +34,12 @@ function montar(
     caminhoDocs_: () => 'docs',
     Utilities: { base64Decode: () => [], newBlob: (_b: unknown, tipo: string, nome: string) => blob(nome, tipo) },
     GmailApp: {
-      sendEmail: (para: string, assunto: string, _texto: string, o: (typeof enviados)[number]['opcoes']) => enviados.push({ para, assunto, opcoes: o }),
+      createDraft: (para: string, assunto: string, _texto: string, o: (typeof enviados)[number]['opcoes']) => ({
+        send: () => {
+          enviados.push({ para, assunto, opcoes: o });
+          return { getThread: () => ({ getId: () => (opcoes.thread === null ? (() => { throw new Error('sem conversa'); })() : 'thr-1') }) };
+        },
+      }),
       getMessageById: (id: string) => {
         buscados.push(id);
         if (opcoes.original === null) throw new Error('Not found');
@@ -77,6 +82,17 @@ describe('motor: envio dos e-mails do portal', () => {
     expect(r.enviados[0].opcoes.cc).toBe('8bpmmp3@policiamilitar.sp.gov.br');
     expect(r.status('e1')).toEqual(['enviando', 'enviado']);
     expect(r.demandas).toEqual([]);
+  });
+
+  test('grava a conversa do Gmail no pedido enviado (para ligar a resposta à demanda)', () => {
+    const r = montar([{ id: 'e1', dados: pedido({ modo: 'novo' }) }]);
+    expect(r.gravacoes.find((g) => g.campos.status === 'enviado')?.campos.gmailThreadId).toBe('thr-1');
+  });
+
+  test('sem achar a conversa o e-mail continua "enviado" (nunca vira erro depois de sair)', () => {
+    const r = montar([{ id: 'e1', dados: pedido({ modo: 'novo' }) }], { thread: null });
+    expect(r.status('e1')).toEqual(['enviando', 'enviado']);
+    expect(r.gravacoes.find((g) => g.campos.status === 'enviado')?.campos).not.toHaveProperty('gmailThreadId');
   });
 
   test('encaminhar: leva os anexos do e-mail original', () => {

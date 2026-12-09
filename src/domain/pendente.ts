@@ -24,6 +24,8 @@ export type Pendente = {
   remetente?: string;
   linkGmail?: string;
   anexos?: Anexo[];
+  /** E-mail que responde a um e-mail enviado pelo portal: nº da demanda (e da mensagem) que o gerou. */
+  respostaA?: { demanda: number; mensagem?: string };
   /** SEI */
   numeroSei?: string;
   /** Ordem Verbal */
