@@ -11,8 +11,12 @@ function processarEmails_() {
     gravarCampos_('emails/' + e.id, { status: 'enviando' });
     var pdfs = [];
     try {
-      pdfs = enviarEmailPortal_(e.dados);
-      gravarCampos_('emails/' + e.id, { status: 'enviado', enviadoEm: new Date().toISOString(), erro: '' });
+      var envio = enviarEmailPortal_(e.dados);
+      pdfs = envio.pdfs;
+      // gmailThreadId: quando alguém responder, a importação (Pendentes.gs) liga a resposta a esta demanda.
+      var ok = { status: 'enviado', enviadoEm: new Date().toISOString(), erro: '' };
+      if (envio.threadId) ok.gmailThreadId = envio.threadId;
+      gravarCampos_('emails/' + e.id, ok);
     } catch (err) {
       gravarCampos_('emails/' + e.id, { status: 'erro', erro: err.message });
       return;
@@ -36,12 +40,12 @@ function processarEmails_() {
   });
 }
 
-/** Envia e devolve os ids dos PDFs anexados (para apagar do banco depois). */
+/** Envia e devolve { pdfs: ids dos anexos do banco (para apagar depois), threadId: conversa no Gmail ('' se não achou) }. */
 function enviarEmailPortal_(d) {
   var imagens = d.imagens || {};
   if (!imagens.chefe || !imagens.transmissor) throw new Error('O e-mail veio sem as assinaturas. Monte de novo pelo portal.');
   var anexos = (d.anexos || []).map(anexoEmail_).concat(anexosDoOriginal_(d));
-  GmailApp.sendEmail((d.para || []).join(','), d.assunto, htmlParaTexto_(d.html), {
+  var msg = GmailApp.createDraft((d.para || []).join(','), d.assunto, htmlParaTexto_(d.html), {
     htmlBody: d.html,
     cc: (d.cc || []).join(','),
     name: CONFIG_P3.NOME_PORTAL,
@@ -50,8 +54,15 @@ function enviarEmailPortal_(d) {
       assinaturaTransmissor: imagemDeDataUrl_(imagens.transmissor, 'assinatura-transmissor')
     },
     attachments: anexos
-  });
-  return (d.anexos || []).filter(anexoDoBanco_).map(function (a) { return a.id; });
+  }).send();
+  // O e-mail já saiu: falhar ao ler a conversa não pode virar "erro" (o reenvio duplicaria).
+  var threadId = '';
+  try {
+    threadId = msg.getThread().getId();
+  } catch (e) {
+    threadId = '';
+  }
+  return { pdfs: (d.anexos || []).filter(anexoDoBanco_).map(function (a) { return a.id; }), threadId: threadId };
 }
 
 /** Anexo guardado no banco só até o e-mail sair ('pdf' = pedidos antigos; 'arquivo' = PDF, Word, Excel, imagem…). */

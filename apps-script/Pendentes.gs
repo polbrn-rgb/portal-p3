@@ -87,10 +87,30 @@ function importarEmail_(msg, conversa, corpo, remetente) {
     recebidoEm: msg.getDate().toISOString(),
     link: conversa.getPermalink()
   }, salvarAnexos_(msg));
+  var resposta = respostaDeEmailEnviado_(conversa);
+  if (resposta) item.respostaA = resposta;
   var r = firestore_('post', caminhoDocs_() + '/caixaEntrada?documentId=' + id, { fields: jsParaValor(item).mapValue.fields });
   if (r.status === 409) return false;
   if (r.status !== 200) throw new Error('Firestore ' + r.status + ': ' + JSON.stringify(r.json));
   return true;
+}
+
+/**
+ * Resposta a um e-mail que o portal enviou? A conversa do Gmail é a mesma gravada em emails/{id}.gmailThreadId.
+ * Devolve { demanda, mensagem } ou null. Falha na consulta não impede a importação (a resposta entra sem o vínculo).
+ */
+function respostaDeEmailEnviado_(conversa) {
+  try {
+    var achados = consultar_('emails', 'gmailThreadId', conversa.getId(), 1);
+    if (!achados.length || !achados[0].dados.demandaNumero) return null;
+    var d = achados[0].dados;
+    var r = { demanda: d.demandaNumero };
+    if (d.numeroMensagem) r.mensagem = d.numeroMensagem;
+    return r;
+  } catch (e) {
+    console.error('Vínculo da resposta: ' + e.message);
+    return null;
+  }
 }
 
 function pastaAnexos_() {

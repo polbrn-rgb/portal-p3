@@ -112,6 +112,12 @@ export function ListaPendentes({ pendentes }: { pendentes: AoVivo<Pendente[]> })
 export function ConteudoPendente({ pendente: p }: { pendente: Pendente }) {
   return (
     <>
+        {p.respostaA && (
+          <p className="ajuda-pendentes">
+            ↩️ Resposta ao e-mail da demanda nº {p.respostaA.demanda}
+            {p.respostaA.mensagem ? ` (mensagem ${p.respostaA.mensagem})` : ''}
+          </p>
+        )}
         {p.texto && p.texto !== p.assunto && (
           <details className="pendente-texto">
             <summary>Ver texto</summary>
