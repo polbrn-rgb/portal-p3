@@ -32,6 +32,7 @@ import {
   type EmailEnviado,
   type PedidoEmail,
   type ConteudoEmail,
+  type EmailExtra,
   tituloDoTipo,
 } from '../domain/email';
 import { apagarArquivo, enviarArquivo } from './arquivos';
@@ -190,6 +191,7 @@ export type PedidoDemanda = {
   gmailId?: string;
   imagens: { chefe: string; transmissor: string };
   arquivos?: readonly File[];
+  extra?: EmailExtra;
 };
 
 /** Põe na fila do motor o e-mail de uma demanda já numerada (não lança outra linha no Numerador). */
@@ -205,7 +207,7 @@ export async function enviarEmailDemanda(db: Firestore, p: PedidoDemanda, aoProg
     refId: String(d.numero),
     para: listaEmails(p.email.para),
     cc: listaEmails(p.email.cc),
-    assunto: assuntoDoEmail(d.tipoSaida, nMsg, assunto),
+    assunto: assuntoDoEmail(p.extra?.titulo ?? d.tipoSaida, nMsg, p.extra?.assunto ?? assunto),
     numeroMensagem: nMsg,
     demandaNumero: d.numero,
     transmissor: idAssinatura(p.email.transmissor),
@@ -218,6 +220,7 @@ export async function enviarEmailDemanda(db: Firestore, p: PedidoDemanda, aoProg
         assunto,
         corpo: trocarNumeroProvisorio(aplicarModelo(p.email.corpo, vars), nMsg),
         ...(p.original && p.modo !== 'novo' ? { original: p.original } : {}),
+        ...p.extra,
       },
       { chefe: `cid:${CID_CHEFE}`, transmissor: `cid:${CID_TRANSMISSOR}` },
     ),

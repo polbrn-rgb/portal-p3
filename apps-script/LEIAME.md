@@ -12,7 +12,7 @@ escopo: uma função de um arquivo chama a de outro normalmente.
 - `Motor.gs`: configuração (`CONFIG_P3`), instalação, diagnóstico, a rodada do motor e as demandas/agendas.
 - `Logica.gs`: regras puras (sem Google), testadas pelo `npm test`.
 - Um arquivo por assunto: `Firestore`, `Pendentes`, `ChecklistOperacoes`, `AgendaCfp`, `Efetivo`, `Eap`,
-  `ControleOperacoes`, `DocumentosMensais`, `Icc`, `EmailPortal`, `Acessos`, `Rac`, `BancoDados` e `Qap`.
+  `ControleOperacoes`, `DocumentosMensais`, `Icc`, `EmailPortal`, `Acessos`, `Rac`, `BancoDados`, `Qap` e `Escolta`.
 
 Os testes barram: arquivo com erro de sintaxe, arquivo acima de 60 KB, e a mesma função ou constante em dois arquivos
 (no Google isso troca uma pela outra sem aviso). O **diagnostico** acusa arquivo faltando no projeto. Assunto novo =

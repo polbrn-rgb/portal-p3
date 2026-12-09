@@ -168,9 +168,14 @@ export type ConteudoEmail = {
   corpo: string;
   /** Título antes do nº (o tipo de saída). Padrão: MENSAGEM ELETRÔNICA. */
   titulo?: string;
+  /** Linha "Anexo: ..." logo abaixo do assunto (e-mail de escolta). */
+  anexo?: string;
   /** Responder/encaminhar: o e-mail original, citado no fim. */
   original?: { remetente?: string; assunto: string; texto: string };
 };
+
+/** E-mail de formato próprio (escolta): troca o remetente, o título e o assunto e põe a linha do anexo. */
+export type EmailExtra = Partial<Pick<ConteudoEmail, 'de' | 'titulo' | 'assunto' | 'anexo'>>;
 
 /** Tipo de saída -> título do cabeçalho ("MSG ELETRÔNICA" -> "MENSAGEM ELETRÔNICA"; os outros ficam como estão). */
 export function tituloDoTipo(tipo: string): string {
@@ -200,7 +205,8 @@ export function montarHtmlEmail(c: ConteudoEmail, img: { chefe: string; transmis
     p('text-align:left;', `${esc(c.titulo ?? 'MENSAGEM ELETRÔNICA')} Nº ${esc(c.numeroMensagem)}`),
     p('text-align:left;', `Do ${esc((c.de ?? DE_PADRAO).replace(/^Do\s+/i, ''))}`),
     p('text-align:left;', esc(c.ao)),
-    p('text-align:left;margin-bottom:16px;', `Assunto: ${esc(c.assunto)}`),
+    p(`text-align:left;${c.anexo ? '' : 'margin-bottom:16px;'}`, `Assunto: ${esc(c.assunto)}`),
+    c.anexo ? p('text-align:left;margin-bottom:16px;', `Anexo: ${esc(c.anexo)}`) : '',
     paragrafos,
     `<div style="margin:24px 0 16px 48px;font-size:12px;">`,
     p('font-weight:bold;', 'SOLICITAÇÃO DE CONFIRMAÇÃO DE RECEBIMENTO (NOME e RE)'),

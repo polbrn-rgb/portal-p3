@@ -204,6 +204,16 @@ histórico das demandas.
 - **Ordem Verbal no Numerador** (igual ao das Cias): com a origem "Ordem Verbal", o campo "Nº da origem" vira **Quem
   deu a ordem** (obrigatório). Aparece na lista ("Ordem verbal de …") e entra na busca. A pendente de Ordem Verbal já
   leva o nome para esse campo ao dar destino. Na aba Operações do CFP, vai na coluna do nº da origem.
+- **Escoltas no Numerador**: na demanda nova com a categoria **Escoltas** aparece o campo **Escolta** (planilha
+  "Escolta de Preso"): nome do interno, nº do ofício, data e horário. Escolhendo o **PDF do ofício** (ou vindo de uma
+  pendente SEI com o PDF), o portal lê sozinho o(s) adolescente(s), o nº, a data e a hora (confira antes de salvar).
+  A Cia segue o **rodízio** 1ª, 2ª, 3ª, 4ª e 6ª Cia PM (guardado em `config/escolta`); **Escolta especial: vai para
+  a Cia FT?** manda para a FT sem mexer na vez das Cias. A Cia entra sozinha nos destinos. Ao salvar, o motor
+  (`apps-script/Escolta.gs`) grava a linha na primeira linha livre da planilha (controle, assunto, nome, ofício, data,
+  horário, destino, data de envio e "responsável - nº"). O botão **🚓 E-mail de Escolta** monta a mensagem
+  ("Do Ch Seç P/3", "Ao Sr. Cmt Xª Cia.", "Assunto: Solicitação de Escolta.", "Anexo: Ofício nº.") com o ofício
+  anexo (o PDF escolhido ou, se a demanda veio de e-mail, os anexos dele). Planilha de outro ano: troque
+  `PLANILHA_ESCOLTA` no `Motor.gs`.
 - **Excluir demanda**: lixeira 🗑️ ao lado de cada demanda do Numerador, com confirmação. Some do Numerador, das
   Cias e do Checklist Operações; o motor apaga os eventos dela nas agendas (inclusive a do CFP) e manda a pasta do CFP
   para a lixeira do Drive (recuperável por 30 dias). O número não é
@@ -318,6 +328,10 @@ Na lista de demandas, **Baixar planilha** gera um `.csv` com todas as demandas (
 ## Regra do projeto
 
 Nenhuma parte é dada como pronta sem `npm run test:tudo` passando.
+
+- **Código sempre o menor possível**: reaproveite o que já existe, não duplique e prefira a mudança mais curta que resolve.
+- **Erro achado vira teste**: todo erro corrigido ganha um teste que impede que ele volte.
+- Tudo funciona também no celular (os testes de ponta a ponta rodam em tela de celular e de computador).
 
 ## Banco de dados (Operações → Banco de dados)
 

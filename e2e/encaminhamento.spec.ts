@@ -12,7 +12,7 @@ test('demanda vai para a Cia só para cumprir: sem resposta e sem aceite da P/3'
   await entrar(page, 'p3', SENHA_TESTE);
   await page.getByRole('link', { name: '+ Nova demanda' }).click();
   await page.getByLabel('Demanda (resumo)').fill(assunto);
-  await page.getByLabel('Categoria').selectOption('Escoltas');
+  await page.getByLabel('Categoria').selectOption('Pedidos de Policiamento');
   await marcarDestino(page, '3ª CIA');
   await page.getByLabel('Prazo CPA').fill('2099-12-31');
   await page.getByLabel('Prazo Cia').fill('2099-12-30');
@@ -60,7 +60,7 @@ test('Cia com login por RE abre a demanda recebida', async ({ page }, info) => {
   await entrar(page, 'p3', SENHA_TESTE);
   await page.getByRole('link', { name: '+ Nova demanda' }).click();
   await page.getByLabel('Demanda (resumo)').fill(assunto);
-  await page.getByLabel('Categoria').selectOption('Escoltas');
+  await page.getByLabel('Categoria').selectOption('Pedidos de Policiamento');
   await marcarDestino(page, '3ª CIA');
   await page.getByLabel('Prazo CPA').fill('2099-12-31');
   await page.getByRole('button', { name: 'Salvar' }).click();

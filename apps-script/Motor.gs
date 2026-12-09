@@ -63,7 +63,10 @@ var CONFIG_P3 = {
   // Sala de Operações → QAP do dia: modelo "QAP MODELO CPC CORRETA" (cada mês vira uma cópia, nesta pasta;
   // vazio = cria "Portal P3 - QAP" no Drive na primeira vez)
   PLANILHA_QAP_MODELO: '1SPS5X6-ORbqjhj_cexFbD4qWQ8JynzQxBdz6Ik8Sv4w',
-  PASTA_QAP: ''
+  PASTA_QAP: '',
+  // Numerador → Escoltas: planilha "Escolta de Preso 2026" (troque o ID quando abrirem a de outro ano)
+  PLANILHA_ESCOLTA: '1lkY8Y54BaWUivVsG_Brr8_1IrlxvURszsOExvEyDGXw',
+  ABA_ESCOLTA: 'ESCOLTA DE PRESO'
 };
 
 /**
@@ -84,7 +87,8 @@ var ARQUIVOS_DO_MOTOR = {
   Acessos: 'processarAcessos_',
   Rac: 'processarRac_',
   BancoDados: 'processarBackupBanco_',
-  Qap: 'processarQap_'
+  Qap: 'processarQap_',
+  Escolta: 'processarEscoltas_'
 };
 
 /** Rode UMA vez pelo editor: liga o motor a cada 10 minutos. */
@@ -335,6 +339,7 @@ function rodarMotor_(esperaMs, opcoes) {
       }
       return n;
     }) || 0;
+    etapa('Escoltas', processarEscoltas_);
     etapa('Planilhas de resultado', function () {
       processarPlanilhas_();
       gravarResultados_();
