@@ -204,6 +204,11 @@ histórico das demandas.
 - **Ordem Verbal no Numerador** (igual ao das Cias): com a origem "Ordem Verbal", o campo "Nº da origem" vira **Quem
   deu a ordem** (obrigatório). Aparece na lista ("Ordem verbal de …") e entra na busca. A pendente de Ordem Verbal já
   leva o nome para esse campo ao dar destino. Na aba Operações do CFP, vai na coluna do nº da origem.
+- **Formatação do texto do e-mail** (Responder, Encaminhar, Novo e-mail e o atalho do EAP): acima do campo
+  **Texto** ficam os botões de **negrito**, *itálico*, sublinhado e 6 cores básicas (funcionam por toque no celular).
+  Selecione o trecho e toque no botão (sem selecionar, vale para o que for digitado a seguir). Colar traz só texto
+  simples. Sem formatação o texto continua puro; com formatação ele guarda só essas marcas
+  (`src/domain/textoRico.ts` filtra tudo). Os modelos do Administrador seguem em texto puro.
 - **Escoltas no Numerador**: na demanda nova com a categoria **Escoltas** aparece o campo **Escolta** (planilha
   "Escolta de Preso"): nome do interno, nº do ofício, data e horário. Escolhendo o **PDF do ofício** (ou vindo de uma
   pendente SEI com o PDF), o portal lê sozinho o(s) adolescente(s), o nº, a data e a hora (confira antes de salvar).

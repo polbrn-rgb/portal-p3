@@ -1006,8 +1006,8 @@ a.botao {
   color: #b52b27;
 }
 
-.campo.com-erro :is(input, select, textarea),
-.campo:has(> .erro-campo) :is(input, select, textarea) {
+.campo.com-erro :is(input, select, textarea, .editor-area),
+.campo:has(> .erro-campo) :is(input, select, textarea, .editor-area) {
   border-color: #b52b27;
   box-shadow: 0 0 0 1px #b52b27;
   background: #fff6f6;
@@ -4134,4 +4134,95 @@ li.agenda-linha {
   border: 0;
   background: transparent;
   cursor: pointer;
+}
+
+/* ---------- Editor de texto do e-mail (negrito, itálico, sublinhado, cores) ---------- */
+.campo-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.editor-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.editor-botao {
+  /* 44px: alvo de toque confortável no celular. */
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--cor-texto);
+  background: #fff;
+  border: 1px solid #c8cdd6;
+  border-radius: 8px;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.editor-botao.ligado {
+  background: var(--cor-secundaria);
+  border-color: var(--cor-secundaria);
+  color: #fff;
+}
+
+.editor-b {
+  font-weight: 800;
+}
+
+.editor-i {
+  font-style: italic;
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+.editor-u {
+  text-decoration: underline;
+}
+
+.editor-separador {
+  width: 1px;
+  height: 28px;
+  background: #c8cdd6;
+  margin: 0 2px;
+}
+
+.editor-amostra {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px #8a93a3;
+}
+
+.editor-area {
+  font: inherit;
+  font-size: 16px; /* 16px: o iPhone não dá zoom ao tocar no campo */
+  font-weight: 400;
+  line-height: 1.4;
+  color: #000;
+  padding: 8px 12px;
+  background: #fff;
+  border: 1px solid #c8cdd6;
+  border-radius: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.editor-area:focus-visible {
+  outline: 2px solid var(--cor-secundaria);
+  outline-offset: 1px;
 }

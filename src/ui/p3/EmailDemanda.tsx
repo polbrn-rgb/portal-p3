@@ -39,6 +39,7 @@ import { db } from '../../lib/firebase';
 import { meuRE, responsavelDoRE } from '../../lib/quemSou';
 import { useAoVivo } from '../../lib/useAoVivo';
 import { Campo } from '../Campo';
+import { EditorTexto } from './EditorTexto';
 import { HistoricoEmails } from './AtalhoEmail';
 import { EscolherContato, useContatosEmail } from './EscolherContato';
 
@@ -347,9 +348,7 @@ function Compor(
       <Campo rotulo="Ao" obrigatorio erro={p.erros.ao}>
         <input type="text" value={r.dados.ao} placeholder="Ao Sr. Cmt CPA M-11" onChange={(e) => mudar('ao', e.target.value)} />
       </Campo>
-      <Campo rotulo="Texto" obrigatorio erro={p.erros.corpo}>
-        <textarea rows={5} value={r.dados.corpo} onChange={(e) => mudar('corpo', e.target.value)} />
-      </Campo>
+      <EditorTexto rotulo="Texto" obrigatorio erro={p.erros.corpo} valor={r.dados.corpo} aoMudar={(v) => mudar('corpo', v)} linhas={5} />
       <p className="ajuda-pendentes">
         O texto já vem com os dados da demanda e pode ser editado.{r.extra ? '' : ' O assunto é a Demanda (resumo).'}
         {!d.numero && ' O nº com ____ é preenchido ao salvar.'}

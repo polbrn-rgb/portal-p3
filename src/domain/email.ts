@@ -1,6 +1,7 @@
 import { MESES_EAP } from './eap';
 import { categoriaDoPosto } from './efetivo';
 import { NUMERO_SECAO, PREFIXO_DOCUMENTO } from './numeracao';
+import { corpoParaHtml, ehRico, textoPuro } from './textoRico';
 
 // Atalho de e-mail do portal: a P/3 monta a mensagem eletrônica no padrão, o Numerador dá o número
 // e o motor (Apps Script) envia pelo Gmail da P/3 com as assinaturas e os anexos.
@@ -109,7 +110,7 @@ export function validarEmail(d: DadosEmail): ErrosEmail {
   if (listaEmails(d.cc).some((x) => !EMAIL.test(x))) e.cc = 'Confira os endereços (um deles está inválido).';
   if (!d.ao.trim()) e.ao = 'Informe a quem se dirige (ex.: Ao Sr. Cmt CPA M-11).';
   if (!d.assunto.trim()) e.assunto = 'Informe o assunto.';
-  if (!d.corpo.trim()) e.corpo = 'Escreva o texto do e-mail.';
+  if (!textoPuro(d.corpo).trim()) e.corpo = 'Escreva o texto do e-mail.';
   if (!d.transmissor) e.transmissor = 'Escolha quem está transmitindo.';
   return e;
 }
@@ -187,10 +188,10 @@ export function tituloDoTipo(tipo: string): string {
 export function montarHtmlEmail(c: ConteudoEmail, img: { chefe: string; transmissor: string }): string {
   const fonte = 'font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#000;';
   const p = (estilo: string, texto: string) => `<p style="margin:0;${estilo}">${texto}</p>`;
-  const paragrafos = c.corpo
-    .trim()
+  // Texto puro ou com negrito/itálico/sublinhado/cor (domain/textoRico): as marcas já vêm filtradas.
+  const paragrafos = corpoParaHtml(ehRico(c.corpo) ? c.corpo : c.corpo.trim())
     .split(/\n{2,}/)
-    .map((t) => p('text-indent:48px;text-align:justify;margin-bottom:12px;', esc(t).replace(/\n/g, '<br>')))
+    .map((t) => p('text-indent:48px;text-align:justify;margin-bottom:12px;', t.replace(/\n/g, '<br>')))
     .join('');
   const imagem = (src: string, alt: string) =>
     src

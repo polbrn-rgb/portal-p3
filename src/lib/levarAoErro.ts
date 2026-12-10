@@ -11,7 +11,7 @@ function campoDoErro(erro: Element): HTMLElement | null {
   const caixa = erro.closest('.campo, fieldset, form') ?? erro.parentElement;
   return (
     caixa?.querySelector<HTMLElement>(
-      'input:not([type="hidden"]):not([disabled]):not([readonly]), select:not([disabled]), textarea:not([disabled])',
+      'input:not([type="hidden"]):not([disabled]):not([readonly]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"]',
     ) ?? null
   );
 }
