@@ -23,6 +23,7 @@ import { meuRE, responsavelDoRE } from '../../lib/quemSou';
 import { useAoVivo } from '../../lib/useAoVivo';
 import { useListas } from '../../lib/useListas';
 import { Campo } from '../Campo';
+import { EditorTexto } from './EditorTexto';
 import { EscolherContato, useContatosEmail } from './EscolherContato';
 
 type Props = {
@@ -187,9 +188,7 @@ function FormAtalho(
       <Campo rotulo="Assunto" obrigatorio erro={erros.assunto}>
         <input type="text" value={dados.assunto} onChange={(e) => mudar('assunto', e.target.value)} />
       </Campo>
-      <Campo rotulo="Texto" obrigatorio erro={erros.corpo}>
-        <textarea rows={4} value={dados.corpo} onChange={(e) => mudar('corpo', e.target.value)} />
-      </Campo>
+      <EditorTexto rotulo="Texto" obrigatorio erro={erros.corpo} valor={dados.corpo} aoMudar={(v) => mudar('corpo', v)} linhas={4} />
       <Campo rotulo="Transmitido por" obrigatorio erro={erros.transmissor}>
         <select value={dados.transmissor} disabled={Boolean(meu)} onChange={(e) => mudar('transmissor', e.target.value)}>
           <option value="">Escolha…</option>

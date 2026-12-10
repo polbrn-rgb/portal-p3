@@ -1,6 +1,7 @@
 import { listaEmails, tituloDoTipo } from './email';
 import { NUMERO_SECAO, PREFIXO_DOCUMENTO } from './numeracao';
 import type { Pendente } from './pendente';
+import { ehRico, escaparHtml } from './textoRico';
 
 // E-mail pelo Numerador: a P/3 escolhe responder, encaminhar ou escrever um novo e um modelo com o texto pronto.
 // Os modelos ficam em config/modelosEmail (o Administrador mantém). Sem nada salvo, valem os padrões abaixo.
@@ -90,11 +91,13 @@ export type DadosModelo = { demanda: string; numero: string; tipo: string; orige
 
 /** Troca {demanda}, {numero}, {tipo} e {origem} pelos dados; o que não tiver valor fica em branco. */
 export function aplicarModelo(texto: string, d: DadosModelo): string {
+  // Texto com formatação guarda HTML: os dados entram escapados.
+  const v = ehRico(texto) ? escaparHtml : (x: string) => x;
   return texto
-    .replace(/\{demanda\}/gi, d.demanda.trim())
-    .replace(/\{numero\}/gi, d.numero.trim())
-    .replace(/\{tipo\}/gi, tituloDoTipo(d.tipo))
-    .replace(/\{origem\}/gi, d.origem.trim());
+    .replace(/\{demanda\}/gi, () => v(d.demanda.trim()))
+    .replace(/\{numero\}/gi, () => v(d.numero.trim()))
+    .replace(/\{tipo\}/gi, () => v(tituloDoTipo(d.tipo)))
+    .replace(/\{origem\}/gi, () => v(d.origem.trim()));
 }
 
 /** Id da mensagem no Gmail a partir da pendente (o motor grava "email_" + id da mensagem). */

@@ -49,10 +49,10 @@ test('demanda que chegou por e-mail: responde com o nº e o tipo de saída no ca
   await expect(compor.getByLabel(/^Transmitido por/)).toHaveValue('Sd Priscila');
   await expect(compor.getByLabel('Modelo')).not.toHaveValue('');
   // O usuário vê o texto como vai sair (com a demanda), sem {demanda} e afins.
-  await expect(compor.getByLabel(/^Texto/)).toHaveValue(new RegExp(assunto));
-  await expect(compor.getByLabel(/^Texto/)).not.toHaveValue(/[{}]/);
+  await expect(compor.getByRole('textbox', { name: /^Texto/ })).toHaveText(new RegExp(assunto));
+  await expect(compor.getByRole('textbox', { name: /^Texto/ })).not.toHaveText(/[{}]/);
   await compor.getByLabel(/^Ao/).fill('Ao Sr. Cmt CPA M-11');
-  await compor.getByLabel(/^Texto/).fill('Em resposta sobre {demanda}, segue {tipo} {numero}.');
+  await compor.getByRole('textbox', { name: /^Texto/ }).fill('Em resposta sobre {demanda}, segue {tipo} {numero}.');
   // Anexos de outros tipos além de PDF; tipo não aceito avisa e dá para tirar.
   const anexar = compor.getByLabel('Anexar arquivos ao e-mail');
   await anexar.setInputFiles([
@@ -160,14 +160,14 @@ test('Administrador cria um modelo e ele aparece na caixa "Modelo" do Numerador'
   await compor.getByLabel('Modelo').selectOption({ label: nome });
   await expect(compor.getByLabel(/^Ao/)).toHaveValue('Aos Srs. Cmts de Cia');
   // Já vem pronto: a demanda e o tipo no lugar das variáveis; o nº (que só existe ao salvar) com ____.
-  await expect(compor.getByLabel(/^Texto/)).toHaveValue(/^Convoco para Reunião de comando \(OFÍCIO 8BPMM-____\/03\/\d{2}\)\.$/);
+  await expect(compor.getByRole('textbox', { name: /^Texto/ })).toHaveText(/^Convoco para Reunião de comando \(OFÍCIO 8BPMM-____\/03\/\d{2}\)\.$/);
   // Mudou a demanda: o texto acompanha.
   await page.getByLabel('Demanda (resumo)').fill('Reunião de comandantes');
-  await expect(compor.getByLabel(/^Texto/)).toHaveValue(/^Convoco para Reunião de comandantes \(OFÍCIO/);
+  await expect(compor.getByRole('textbox', { name: /^Texto/ })).toHaveText(/^Convoco para Reunião de comandantes \(OFÍCIO/);
   // Editou à mão: o texto fica como a pessoa deixou.
-  await compor.getByLabel(/^Texto/).fill('Texto meu.');
+  await compor.getByRole('textbox', { name: /^Texto/ }).fill('Texto meu.');
   await page.getByLabel('Demanda (resumo)').fill('Reunião geral');
-  await expect(compor.getByLabel(/^Texto/)).toHaveValue('Texto meu.');
+  await expect(compor.getByRole('textbox', { name: /^Texto/ })).toHaveText('Texto meu.');
   await compor.getByText(/^Prévia/).click();
   await expect(compor.locator('.previa-email-corpo')).toContainText('Texto meu.');
 
@@ -319,4 +319,48 @@ test('Administrador bloqueia e desbloqueia remetentes das Demandas Pendentes', a
     await expect(bloqueio.locator('.item-contato', { hasText: item })).toHaveCount(0);
   }
   await expect(bloqueio.getByRole('status')).toHaveText('E-mail desbloqueado.');
+});
+
+test('texto do e-mail: negrito, itálico, sublinhado e cor (botões funcionam no toque) e saem no e-mail enviado', async ({ page }, info) => {
+  await assinaturas();
+  const assunto = `Formatação ${info.project.name} ${Date.now()}`;
+  await entrar(page, 'p3', SENHA_TESTE);
+  await page.getByRole('link', { name: '+ Nova demanda' }).click();
+  await page.getByLabel('Demanda (resumo)').fill(assunto);
+  await page.getByRole('group', { name: 'E-mail', exact: true }).getByRole('button', { name: /Novo e-mail/ }).click();
+  const compor = page.getByRole('group', { name: 'Novo e-mail' });
+  await compor.getByLabel(/^Para/).fill('destino@policiamilitar.sp.gov.br');
+  await compor.getByLabel(/^Ao/).fill('Ao Sr. Cmt');
+  const texto = compor.getByRole('textbox', { name: /^Texto/ });
+
+  // Primeiro parágrafo: tudo em negrito + vermelho; depois uma linha em branco e um segundo parágrafo em itálico e sublinhado.
+  await texto.fill('Atenção ao prazo & à <regra>');
+  await texto.press('ControlOrMeta+A');
+  await compor.getByRole('button', { name: 'Negrito' }).click();
+  await compor.getByRole('button', { name: 'Cor Vermelho' }).click();
+  await expect(compor.getByRole('button', { name: 'Negrito' })).toHaveAttribute('aria-pressed', 'true');
+  await texto.press('ControlOrMeta+End');
+  await texto.press('Enter');
+  await texto.press('Enter');
+  await compor.getByRole('button', { name: 'Negrito' }).click(); // desliga o negrito do cursor
+  await compor.getByRole('button', { name: 'Cor Preto' }).click();
+  await compor.getByRole('button', { name: 'Itálico' }).click();
+  await compor.getByRole('button', { name: 'Sublinhado' }).click();
+  await texto.pressSequentially('Segundo parágrafo');
+  expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
+
+  await compor.getByText(/^Prévia/).click();
+  const previa = compor.locator('.previa-email-corpo');
+  await expect(previa.locator('b').first()).toContainText('Atenção ao prazo & à <regra>');
+  await expect(previa.locator('span[style*="color:#c0392b"]').first()).toContainText('Atenção');
+  await expect(previa.locator('i u, u i').first()).toContainText('Segundo parágrafo');
+  await expect(previa.locator('script')).toHaveCount(0);
+
+  await expect(compor.getByRole('img', { name: 'Assinatura de quem transmitiu' })).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: 'Salvar e enviar e-mail' }).click();
+  await expect(page.getByRole('status')).toContainText('E-mail na fila');
+  const [email] = await emailsDa(await numeroGerado(page));
+  expect(email.html).toMatch(/<b><span style="color:#c0392b">Atenção ao prazo &amp; à &lt;regra&gt;<\/span><\/b><\/p>/);
+  expect(email.html).toMatch(/<i><u>Segundo parágrafo<\/u><\/i><\/p>/);
+  expect(email.html).not.toContain('<regra>');
 });
