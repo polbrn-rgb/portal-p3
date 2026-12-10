@@ -327,6 +327,7 @@ test('texto do e-mail: negrito, itálico, sublinhado e cor (botões funcionam no
   await entrar(page, 'p3', SENHA_TESTE);
   await page.getByRole('link', { name: '+ Nova demanda' }).click();
   await page.getByLabel('Demanda (resumo)').fill(assunto);
+  await page.getByLabel('Responsável').selectOption('Sd Priscila');
   await page.getByRole('group', { name: 'E-mail', exact: true }).getByRole('button', { name: /Novo e-mail/ }).click();
   const compor = page.getByRole('group', { name: 'Novo e-mail' });
   await compor.getByLabel(/^Para/).fill('destino@policiamilitar.sp.gov.br');
