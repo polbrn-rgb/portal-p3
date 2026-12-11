@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { demandaVazia, validarDemanda } from '../../src/domain/demanda';
 import {
+  oficiosDaPendente,
   demandaDaPendente,
   detalheDaPendente,
   quandoChegou,
@@ -205,5 +206,23 @@ describe('data e hora da pendente', () => {
   test('sem hora válida (registro antigo): só a data', () => {
     expect(quandoChegou({ tipo: 'sei', dataEntrada: '2026-03-10', recebidoEm: '' })).toBe('10/03/2026');
     expect(quandoChegou({ tipo: 'sei', dataEntrada: '2026-03-10', recebidoEm: 'x' })).toBe('10/03/2026');
+  });
+});
+
+describe('ofícios de um e-mail de escolta', () => {
+  test('só os PDFs com cópia no banco entram, na ordem, marcando os que já viraram demanda', () => {
+    const p = {
+      anexos: [
+        { nome: 'a.pdf', url: 'u1', arquivoId: 'A' },
+        { nome: 'foto.png', url: 'u2' },
+        { nome: 'b.pdf', url: 'u3', arquivoId: 'B' },
+      ],
+      anexosUsados: [0],
+    };
+    expect(oficiosDaPendente(p)).toEqual([
+      { posicao: 0, nome: 'a.pdf', arquivoId: 'A', usado: true },
+      { posicao: 2, nome: 'b.pdf', arquivoId: 'B', usado: false },
+    ]);
+    expect(oficiosDaPendente({})).toEqual([]);
   });
 });

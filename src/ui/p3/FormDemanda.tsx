@@ -25,7 +25,7 @@ import {
 } from '../../domain/demanda';
 import { RESPOSTAS, URL_PLANILHA_EVENTO } from '../../domain/listas';
 import { opcoesDoCampo } from '../../domain/listasConfig';
-import { demandaDaPendente, detalheDaPendente, ORIGEM_DO_TIPO, quandoChegou, type Pendente } from '../../domain/pendente';
+import { demandaDaPendente, detalheDaPendente, oficiosDaPendente, ORIGEM_DO_TIPO, quandoChegou, type Pendente } from '../../domain/pendente';
 import { ROTULO_SITUACAO, situacaoDaDemanda } from '../../domain/situacao';
 import { ORDEM_DESTINOS, siglaDoDestino, UNIDADES, type DestinoId } from '../../domain/unidades';
 import { db } from '../../lib/firebase';
@@ -53,9 +53,10 @@ export function NovaDemanda() {
 /** "Criar demanda" a partir de uma pendente: formulário de demanda nova já preenchido. */
 export function DestinarPendente({ id }: { id: string }) {
   const [pendente, setPendente] = useState<Pendente | null | undefined>(undefined);
+  const [rodada, setRodada] = useState(0);
   useEffect(() => {
     obterPendente(db, id).then(setPendente, () => setPendente(null));
-  }, [id]);
+  }, [id, rodada]);
 
   if (pendente === undefined) return <p className="carregando">Carregando…</p>;
   if (pendente === null || pendente.status !== 'pendente') {
@@ -70,7 +71,17 @@ export function DestinarPendente({ id }: { id: string }) {
       </section>
     );
   }
-  return <FormDemanda key={pendente.id} pendente={pendente} />;
+  // Escolta com vários ofícios: depois de cada demanda, recarrega a pendente para o próximo ofício.
+  return (
+    <FormDemanda
+      key={`${pendente.id}-${rodada}`}
+      pendente={pendente}
+      aoProximoOficio={() => {
+        setPendente(undefined);
+        setRodada((r) => r + 1);
+      }}
+    />
+  );
 }
 
 function OrigemPendente({ pendente: p }: { pendente: Pendente }) {
@@ -138,12 +149,16 @@ function Registrada({
   numeroDocumento,
   aoNova,
   dePendente,
+  oficiosRestantes = 0,
+  aoProximoOficio,
   aviso,
 }: {
   numero: number;
   numeroDocumento?: string;
   aoNova: () => void;
   dePendente: boolean;
+  oficiosRestantes?: number;
+  aoProximoOficio?: () => void;
   aviso?: string;
 }) {
   const [copiado, setCopiado] = useState(false);
@@ -167,8 +182,13 @@ function Registrada({
           <button className="botao secundario" type="button" onClick={copiar}>
             {copiado ? 'Copiado!' : 'Copiar número'}
           </button>
+          {oficiosRestantes > 0 && aoProximoOficio && (
+            <button className="botao destaque" type="button" onClick={aoProximoOficio}>
+              Próximo ofício ({oficiosRestantes} {oficiosRestantes === 1 ? 'restante' : 'restantes'})
+            </button>
+          )}
           {dePendente ? (
-            <a className="botao destaque" href="#/pendentes">
+            <a className={oficiosRestantes > 0 ? 'botao secundario' : 'botao destaque'} href="#/pendentes">
               Próxima pendente
             </a>
           ) : (
@@ -183,7 +203,7 @@ function Registrada({
   );
 }
 
-function FormDemanda({ existente, pendente }: { existente?: Demanda; pendente?: Pendente }) {
+function FormDemanda({ existente, pendente, aoProximoOficio }: { existente?: Demanda; pendente?: Pendente; aoProximoOficio?: () => void }) {
   const [original, setOriginal] = useState<DadosDemanda>(() =>
     existente ? dadosDe(existente) : pendente ? demandaDaPendente(pendente, novaComResponsavel()) : novaComResponsavel(),
   );
@@ -207,7 +227,7 @@ function FormDemanda({ existente, pendente }: { existente?: Demanda; pendente?: 
     setDados((d) => ({ ...d, responsavel: meuResponsavel as DadosDemanda['responsavel'] }));
   }, [meuResponsavel, listas, existente]);
   const [destinosAbertos, setDestinosAbertos] = useState(false);
-  const [registrada, setRegistrada] = useState<{ numero: number; numeroDocumento?: string; aviso?: string } | null>(null);
+  const [registrada, setRegistrada] = useState<{ numero: number; numeroDocumento?: string; aviso?: string; oficiosRestantes?: number } | null>(null);
   // E-mail montado junto (sai ao salvar, com o nº da demanda).
   const [rascunho, setRascunho] = useState<RascunhoEmail | null>(null);
   const [errosEmail, setErrosEmail] = useState<ErrosEmail>({});
@@ -219,6 +239,9 @@ function FormDemanda({ existente, pendente }: { existente?: Demanda; pendente?: 
   const [escolta, setEscolta] = useState<DadosEscolta>(escoltaVazia);
   const [errosEscolta, setErrosEscolta] = useState<ErrosEscolta>({});
   const [oficioPdf, setOficioPdf] = useState<File | null>(null);
+  // E-mail de escolta com mais de um ofício: qual deles vira esta demanda (começa pelo primeiro sem demanda).
+  const oficios = pendente ? oficiosDaPendente(pendente) : [];
+  const [oficio, setOficio] = useState<number | undefined>(() => oficios.find((o) => !o.usado)?.posicao);
   const comEscolta = !existente && dados.categoria === 'Escoltas';
   const ultimaCia = useAoVivo<string>((ok, erro) => (comEscolta ? observarUltimaCia(db, ok, erro) : () => undefined), [comEscolta]).valor;
   const ciaEscolta = ultimaCia === undefined ? undefined : ciaDaEscolta(escolta, ultimaCia);
@@ -272,7 +295,7 @@ function FormDemanda({ existente, pendente }: { existente?: Demanda; pendente?: 
         }
         irPara('#/demandas');
       } else {
-        const gerado = await criarDemandaNumerada(db, limpo, pendente?.id, comEscolta ? montarEscolta(escolta, ultimaCia) : undefined);
+        const gerado = await criarDemandaNumerada(db, limpo, pendente?.id, comEscolta ? montarEscolta(escolta, ultimaCia) : undefined, comEscolta ? oficio : undefined);
         if (precisaAutomacao(limpo) || comEscolta) cutucarMotor();
         let aviso: string | undefined;
         if (rascunho) {
@@ -337,6 +360,8 @@ function FormDemanda({ existente, pendente }: { existente?: Demanda; pendente?: 
         numero={registrada.numero}
         numeroDocumento={registrada.numeroDocumento}
         dePendente={Boolean(pendente)}
+        oficiosRestantes={registrada.oficiosRestantes}
+        aoProximoOficio={aoProximoOficio}
         aviso={registrada.aviso}
         aoNova={() => {
           setDados(novaComResponsavel());
@@ -541,7 +566,10 @@ function FormDemanda({ existente, pendente }: { existente?: Demanda; pendente?: 
           valor={escolta}
           erros={errosEscolta}
           cia={ciaEscolta}
-          arquivoId={pendente?.arquivo?.id}
+          arquivoId={oficio !== undefined ? oficios.find((o) => o.posicao === oficio)?.arquivoId : pendente?.arquivo?.id}
+          oficios={oficios.length > 1 ? oficios : undefined}
+          oficioEscolhido={oficio}
+          aoEscolherOficio={setOficio}
           aoMudar={(parte) => setEscolta((e) => ({ ...e, ...parte }))}
           aoEscolherPdf={setOficioPdf}
         />

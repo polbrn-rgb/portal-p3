@@ -236,6 +236,11 @@ function limparTexto(corpo) {
  * Item da aba Demandas Pendentes a partir de um e-mail.
  * m = { assunto, corpo, dataEntrada (AAAA-MM-DD), recebidoEm (ISO), link }; anexos = [{ nome, url }]
  */
+/** E-mail de escolta (ofício da Fundação Casa…): vale guardar os PDFs no banco para o portal ler e escolher o ofício. */
+function pareceEscolta(assunto, corpo) {
+  return /escolta|adolescente\(s\)|funda[cç][aã]o casa/i.test(String(assunto || '') + '\n' + String(corpo || '').slice(0, 5000));
+}
+
 function pendenteDoEmail(m, anexos) {
   return {
     tipo: 'email',
