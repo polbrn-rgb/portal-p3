@@ -7,6 +7,7 @@ import { filtrarDemandas, ROTULO_SITUACAO, situacaoDaDemanda, type Situacao } fr
 import { siglaDoDestino } from '../../domain/unidades';
 import { db } from '../../lib/firebase';
 import { useDemandasAbertas } from '../../lib/useDemandasAbertas';
+import { DataEntrada } from '../DataEntrada';
 import { Mensagem } from '../Mensagem';
 
 type Aba = 'abertas' | 'concluidas';
@@ -166,7 +167,7 @@ export function ListaDemandas({ filtroInicial = 'todas' }: { filtroInicial?: Sit
 
       {visiveis.length > 0 && (
         <div className={`cabecalho-lista com-lixeira${aba === 'abertas' ? ' com-concluir' : ''}`} aria-hidden="true">
-          <span>Nº</span>
+          <span>Nº / Entrada</span>
           <span>Saída</span>
           <span>Categoria</span>
           <span>Destinos</span>
@@ -306,6 +307,7 @@ function ItemDemanda({ demanda: d, hoje }: PropsItem) {
     <a className={`item-demanda borda-${situacao}`} href={`#/demanda/${d.id}`}>
       <span className="item-topo">
         <strong className="item-num">{numeroExibido(d)}</strong>
+        <DataEntrada data={d.dataEntrada} />
         <span className={`selo selo-${situacao}`}>{ROTULO_SITUACAO[situacao]}</span>
       </span>
       <span className="item-saida">{d.saida}</span>

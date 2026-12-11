@@ -27,7 +27,11 @@ test('P/3 cadastra, busca, conclui e acha a demanda nas concluídas', async ({ p
   await expect(item).toContainText('Em aberto');
   await expect(item).toContainText('1ª CIA');
   await expect(item.locator('.item-obs')).toHaveText('📝 Aguardando assinatura'); // a observação aparece no resumo
+  await expect(item.locator('.item-entrada')).toBeVisible(); // a data de entrada (hoje) fica junto do número
+  await expect(item.locator('.item-entrada')).toContainText(new Date().toLocaleDateString('pt-BR'));
   expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
+  // Erro achado: no notebook (1280 px, com o menu lateral) a coluna Saída ficava com ~20 px e o texto virava uma letra por linha.
+  expect((await item.locator('.item-saida').boundingBox())!.width).toBeGreaterThan(150);
 
   await page.getByLabel('Buscar demandas').fill(assunto.slice(-13));
   await expect(page.getByRole('link', { name: /Nº \d+/ })).toHaveCount(1);
