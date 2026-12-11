@@ -55,7 +55,7 @@ describe('número inicial do numerador', () => {
 describe('numeração a partir de 2027', () => {
   test('até 2026 é só o número sequencial', async () => {
     const r = await criarDemandaNumerada(p3, dados({ dataEntrada: '2026-12-31' }));
-    expect(r).toEqual({ numero: 1, numeroDocumento: undefined });
+    expect(r).toEqual({ numero: 1, numeroDocumento: undefined, oficiosRestantes: 0 });
     expect((await obterDemanda(p3, '1'))?.numeroDocumento).toBeUndefined();
   });
 
@@ -65,9 +65,9 @@ describe('numeração a partir de 2027', () => {
     const b = await criarDemandaNumerada(p3, dados({ dataEntrada: '2027-03-10', tipoSaida: 'OFÍCIO' }));
     const c = await criarDemandaNumerada(p3, dados({ dataEntrada: '2027-03-10', tipoSaida: 'PARTE' }));
     expect([a, b, c]).toEqual([
-      { numero: 2501, numeroDocumento: 'OFÍCIO 8BPMM-001/03/27' },
-      { numero: 2502, numeroDocumento: 'OFÍCIO 8BPMM-002/03/27' },
-      { numero: 2503, numeroDocumento: 'PARTE 8BPMM-001/03/27' },
+      { numero: 2501, numeroDocumento: 'OFÍCIO 8BPMM-001/03/27', oficiosRestantes: 0 },
+      { numero: 2502, numeroDocumento: 'OFÍCIO 8BPMM-002/03/27', oficiosRestantes: 0 },
+      { numero: 2503, numeroDocumento: 'PARTE 8BPMM-001/03/27', oficiosRestantes: 0 },
     ]);
     const d = await criarDemandaNumerada(p3, dados({ dataEntrada: '2028-01-05', tipoSaida: 'OFÍCIO' }));
     expect(d.numeroDocumento).toBe('OFÍCIO 8BPMM-001/03/28');

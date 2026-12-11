@@ -86,7 +86,7 @@ function importarEmail_(msg, conversa, corpo, remetente) {
     dataEntrada: Utilities.formatDate(msg.getDate(), 'America/Sao_Paulo', 'yyyy-MM-dd'),
     recebidoEm: msg.getDate().toISOString(),
     link: conversa.getPermalink()
-  }, salvarAnexos_(msg));
+  }, salvarAnexos_(msg, pareceEscolta(msg.getSubject(), corpo)));
   var resposta = respostaDeEmailEnviado_(conversa);
   if (resposta) item.respostaA = resposta;
   var r = firestore_('post', caminhoDocs_() + '/caixaEntrada?documentId=' + id, { fields: jsParaValor(item).mapValue.fields });
@@ -123,14 +123,43 @@ function pastaAnexos_() {
 }
 
 /** Anexos vão para o Drive da P/3; o portal guarda só o nome e o link. */
-function salvarAnexos_(msg) {
+function salvarAnexos_(msg, guardarPdfs) {
   var lista = msg.getAttachments({ includeInlineImages: false });
   if (!lista.length) return [];
   var pasta = pastaAnexos_();
   return lista.map(function (a) {
     var arquivo = pasta.createFile(a.copyBlob()).setName(a.getName());
-    return { nome: a.getName(), url: arquivo.getUrl() };
+    var anexo = { nome: a.getName(), url: arquivo.getUrl() };
+    // Escolta: cópia do PDF no banco (como os PDFs de SEI), para o portal ler o ofício e escolher qual vira demanda.
+    if (guardarPdfs && /\.pdf$/i.test(a.getName())) {
+      try {
+        var id = guardarPdfNoBanco_(a.copyBlob(), a.getName());
+        if (id) anexo.arquivoId = id;
+      } catch (e) {
+        console.error('PDF ' + a.getName() + ' (cópia no banco): ' + e.message);
+      }
+    }
+    return anexo;
   });
+}
+
+/** Grava o PDF em arquivos/{id} + partes (mesmo formato do portal; até 10 MB). Devolve o id ('' = grande demais). */
+function guardarPdfNoBanco_(blob, nome) {
+  var bytes = blob.getBytes();
+  if (!bytes.length || bytes.length > 10 * 1024 * 1024) return '';
+  var b64 = Utilities.base64Encode(bytes);
+  var partes = [];
+  for (var i = 0; i < b64.length; i += 700000) partes.push(b64.slice(i, i + 700000));
+  var id = Utilities.getUuid().replace(/-/g, '');
+  partes.forEach(function (p, n) {
+    var r = firestore_('post', caminhoDocs_() + '/arquivos/' + id + '/partes?documentId=' + n, { fields: jsParaValor({ dados: p }).mapValue.fields });
+    if (r.status !== 200) throw new Error('Firestore ' + r.status + ': ' + JSON.stringify(r.json));
+  });
+  var campos = jsParaValor({ nome: nome, tipo: 'application/pdf', tamanho: bytes.length, partes: partes.length }).mapValue.fields;
+  campos.criadoEm = { timestampValue: new Date().toISOString() };
+  var c = firestore_('post', caminhoDocs_() + '/arquivos?documentId=' + id, { fields: campos });
+  if (c.status !== 200) throw new Error('Firestore ' + c.status + ': ' + JSON.stringify(c.json));
+  return id;
 }
 
 /** Rode pelo editor para buscar os e-mails agora e ver quantos entraram. */

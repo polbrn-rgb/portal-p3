@@ -127,11 +127,12 @@ export function ConteudoPendente({ pendente: p }: { pendente: Pendente }) {
         {p.arquivo && <BaixarPdf id={p.arquivo.id} nome={p.arquivo.nome} />}
         {(Boolean(p.anexos?.length) || Boolean(p.linkGmail)) && (
           <ul className="pendente-links">
-            {p.anexos?.map((a) => (
+            {p.anexos?.map((a, i) => (
               <li key={a.url}>
                 <a href={a.url} target="_blank" rel="noreferrer">
                   📎 {a.nome}
                 </a>
+                {p.anexosUsados?.includes(i) && ' · já tem demanda'}
               </li>
             ))}
             {p.linkGmail && (

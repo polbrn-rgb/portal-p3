@@ -9,7 +9,8 @@ import type { Origem } from './listas';
 export type TipoPendente = 'email' | 'sei' | 'ordem_verbal';
 export type StatusPendente = 'pendente' | 'destinada' | 'descartada';
 
-export type Anexo = { nome: string; url: string };
+/** arquivoId: cópia do PDF no banco (o motor guarda os PDFs de e-mails de escolta para o portal poder ler o ofício). */
+export type Anexo = { nome: string; url: string; arquivoId?: string };
 
 export type Pendente = {
   id: string;
@@ -24,6 +25,8 @@ export type Pendente = {
   remetente?: string;
   linkGmail?: string;
   anexos?: Anexo[];
+  /** Escolta com mais de um ofício: posições (em anexos) que já viraram demanda. A pendente só sai da lista com o último. */
+  anexosUsados?: number[];
   /** E-mail que responde a um e-mail enviado pelo portal: nº da demanda (e da mensagem) que o gerou. */
   respostaA?: { demanda: number; mensagem?: string };
   /** SEI */
@@ -172,4 +175,16 @@ export function quandoChegou(p: Pick<Pendente, 'tipo' | 'dataEntrada' | 'recebid
   const dia = new Intl.DateTimeFormat('en-CA', { timeZone: FUSO, year: 'numeric', month: '2-digit', day: '2-digit' }).format(quando);
   if (dia === p.dataEntrada) return `${data} às ${hora}`;
   return `${data} · ${p.tipo === 'email' ? 'chegou' : 'cadastrada'} em ${formatarData(dia)} às ${hora}`;
+}
+
+export type OficioDaPendente = { posicao: number; nome: string; arquivoId: string; usado: boolean };
+
+/** PDFs do e-mail que o portal consegue ler (têm cópia no banco), na ordem em que vieram. */
+export function oficiosDaPendente(p: Pick<Pendente, 'anexos' | 'anexosUsados'>): OficioDaPendente[] {
+  const usados = p.anexosUsados ?? [];
+  const lista: OficioDaPendente[] = [];
+  (p.anexos ?? []).forEach((a, posicao) => {
+    if (a.arquivoId) lista.push({ posicao, nome: a.nome, arquivoId: a.arquivoId, usado: usados.includes(posicao) });
+  });
+  return lista;
 }

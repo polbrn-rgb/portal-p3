@@ -10,8 +10,8 @@ import {
   where,
   type Firestore,
 } from 'firebase/firestore';
-import { enviarArquivo } from './arquivos';
-import { montarPendenteManual, ordenarPendentes, type DadosPendenteManual, type Pendente } from '../domain/pendente';
+import { apagarArquivo, enviarArquivo } from './arquivos';
+import { montarPendenteManual, oficiosDaPendente, ordenarPendentes, type DadosPendenteManual, type Pendente } from '../domain/pendente';
 
 // Aba Demandas Pendentes (coleção "caixaEntrada", só a P/3 acessa).
 // Os e-mails são gravados pelo Apps Script; SEI e Ordem Verbal, pelo portal.
@@ -54,6 +54,10 @@ export async function obterPendente(db: Firestore, id: string): Promise<Pendente
 }
 
 export async function descartarPendente(db: Firestore, id: string, motivo: string): Promise<void> {
+  // Ofícios do e-mail que não viraram demanda: as cópias no banco não servem mais.
+  const p = await obterPendente(db, id);
+  const sobras = oficiosDaPendente(p ?? {}).filter((o) => !o.usado);
+  await Promise.all(sobras.map((o) => apagarArquivo(db, o.arquivoId).catch(() => undefined)));
   await updateDoc(doc(db, COLECAO_PENDENTES, id), {
     status: 'descartada',
     motivoDescarte: motivo.trim(),
@@ -63,5 +67,8 @@ export async function descartarPendente(db: Firestore, id: string, motivo: strin
 
 /** Desfaz um descarte feito por engano. */
 export async function voltarParaPendentes(db: Firestore, id: string): Promise<void> {
-  await updateDoc(doc(db, COLECAO_PENDENTES, id), { status: 'pendente', motivoDescarte: '' });
+  // O descarte apagou as cópias dos ofícios no banco: sem elas, o ofício volta só como link do Drive.
+  const p = await obterPendente(db, id);
+  const anexos = p?.anexos?.map((a, i) => (a.arquivoId && !(p.anexosUsados ?? []).includes(i) ? { nome: a.nome, url: a.url } : a));
+  await updateDoc(doc(db, COLECAO_PENDENTES, id), { status: 'pendente', motivoDescarte: '', ...(anexos ? { anexos } : {}) });
 }

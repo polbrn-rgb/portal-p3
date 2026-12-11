@@ -73,7 +73,9 @@ export async function criarDemandaNumerada(
   dados: DadosDemanda,
   pendenteId?: string,
   escolta?: Escolta,
-): Promise<{ numero: number; numeroDocumento?: string }> {
+  /** Pendente de e-mail com vários ofícios: posição (em anexos) do ofício desta demanda. */
+  oficio?: number,
+): Promise<{ numero: number; numeroDocumento?: string; oficiosRestantes: number }> {
   return repetirSeConcorrencia(() => runTransaction(db, async (tx) => {
     const refContador = doc(db, 'contadores', ID_CONTADOR_GERAL);
     const contador = await tx.get(refContador);
@@ -91,8 +93,17 @@ export async function criarDemandaNumerada(
     const sequencia = contadorTipo ? (contadorTipo.exists() ? Number(contadorTipo.data().ultimo) : 0) + 1 : 0;
     const numeroDocumento = refTipo ? formatarNumeroDocumento(dados.tipoSaida, sequencia, dados.dataEntrada) : undefined;
     // O PDF da pendente (SEI / Ordem Verbal) passa para a demanda e para as Cias.
-    const arq = pendente?.data()?.arquivo as { id?: string; nome?: string } | undefined;
+    // E-mail com vários ofícios: o PDF da demanda é o escolhido; os outros ficam para as próximas demandas.
+    const anexos = (pendente?.data()?.anexos ?? []) as { nome?: string; arquivoId?: string }[];
+    const usados = (pendente?.data()?.anexosUsados ?? []) as number[];
+    const escolhido = oficio !== undefined ? anexos[oficio] : undefined;
+    if (oficio !== undefined && (!escolhido?.arquivoId || usados.includes(oficio))) throw new Error('Este ofício já virou demanda ou não existe mais.');
+    const arq = escolhido?.arquivoId
+      ? { id: escolhido.arquivoId, nome: escolhido.nome }
+      : (pendente?.data()?.arquivo as { id?: string; nome?: string } | undefined);
     const arquivo = arq?.id ? { arquivoId: arq.id, arquivoNome: arq.nome || 'documento.pdf' } : {};
+    const depois = oficio !== undefined ? [...usados, oficio] : usados;
+    const oficiosRestantes = anexos.filter((a, i) => a.arquivoId && !depois.includes(i)).length;
 
     tx.set(refContador, { ultimo: numero });
     if (refTipo) tx.set(refTipo, { ultimo: sequencia });
@@ -117,8 +128,11 @@ export async function criarDemandaNumerada(
     });
     // A FT (escolta especial) não conta no rodízio das Cias.
     if (escolta && escolta.cia !== 'ft') tx.set(doc(db, 'config', 'escolta'), { ultimaCia: escolta.cia });
-    if (refPendente) {
-      tx.update(refPendente, { status: 'destinada', numeroDemanda: numero, resolvidoEm: serverTimestamp() });
+    if (refPendente && oficiosRestantes > 0) {
+      // Ainda há ofícios sem demanda: a pendente continua na lista.
+      tx.update(refPendente, { anexosUsados: depois, numeroDemanda: numero });
+    } else if (refPendente) {
+      tx.update(refPendente, { status: 'destinada', numeroDemanda: numero, resolvidoEm: serverTimestamp(), ...(oficio !== undefined ? { anexosUsados: depois } : {}) });
     }
 
     // Cada Cia marcada recebe o seu encaminhamento na mesma gravação.
@@ -130,7 +144,7 @@ export async function criarDemandaNumerada(
         atualizadoEm: serverTimestamp(),
       });
     }
-    return { numero, numeroDocumento };
+    return { numero, numeroDocumento, oficiosRestantes };
   }, { maxAttempts: 10 }));
 }
 

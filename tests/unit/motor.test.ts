@@ -22,6 +22,7 @@ type Motor = {
   remetenteOriginal: (corpo: string) => string;
   copiaDoPortal: (corpo: string, portal: string, nomePortal: string) => 'sim' | 'nao' | 'talvez';
   mesmoEnvio: (assunto: string, enviado: { assunto: string; para: string; cc: string }, funcional: string) => boolean;
+  pareceEscolta: (assunto: string, corpo: string) => boolean;
   pendenteDoEmail: (m: Record<string, string>, anexos?: { nome: string; url: string }[]) => Record<string, unknown>;
   diasDaOperacao: (inicio: string, termino: string) => string[];
   camposDaPlanilha: (valores: unknown[][], linhaInicial?: number) => { linha: number; rotulo: string; grupo: string }[];
@@ -526,5 +527,14 @@ describe('limpeza diária de encaminhamentos sem demanda', () => {
     ];
     expect(motor.encaminhamentosOrfaos(encs, { '10': 'em_aberto', '12': 'excluido' })).toEqual(['11_1cia', '12_2cia', 'sem']);
     expect(motor.encaminhamentosOrfaos(encs.slice(0, 1), { '10': 'concluido' })).toEqual([]);
+  });
+});
+
+describe('e-mail de escolta (cópia dos PDFs no banco)', () => {
+  test('reconhece o ofício da Fundação Casa e ignora e-mail comum', () => {
+    expect(motor.pareceEscolta('Solicitação de escolta', '')).toBe(true);
+    expect(motor.pareceEscolta('Ofício 820/26', 'Adolescente(s) FULANO DE TAL')).toBe(true);
+    expect(motor.pareceEscolta('Fundação CASA - ofício', '')).toBe(true);
+    expect(motor.pareceEscolta('Reunião da semana', 'Segue a pauta em anexo.')).toBe(false);
   });
 });
