@@ -24,6 +24,7 @@ import { baixarXlsx } from '../../lib/xlsx';
 import { irPara } from '../../lib/navegacao';
 import { quemSou } from '../../lib/quemSou';
 import { Campo } from '../Campo';
+import { DataEntrada } from '../DataEntrada';
 import { validarPeriodo, type ErrosPeriodo, type MissaoCgp } from '../../domain/cgp';
 import {
   AVISO_ORDEM_FALHOU,
@@ -87,11 +88,12 @@ export function ListaNumeradorCia(p: { unidade: UnidadeId; lista: DemandaCia[]; 
           return (
             <li key={d.id}>
               <a
-                className={`item-demanda item-cia item-cia-num ${atrasada ? 'borda-atrasado' : d.status === 'concluida' ? 'borda-enc-aceito' : 'borda-enc-novo'}`}
+                className={`item-demanda item-cia ${atrasada ? 'borda-atrasado' : d.status === 'concluida' ? 'borda-enc-aceito' : 'borda-enc-novo'}`}
                 href={`#/numerador/${d.id}`}
               >
                 <span className="item-topo">
                   <strong className="item-num">{d.numeroDocumento}</strong>
+                  <DataEntrada data={d.dataEntrada} />
                   <span className={`selo ${atrasada ? 'selo-atrasado' : d.status === 'concluida' ? 'enc-aceito' : 'enc-novo'}`}>
                     {atrasada ? 'Atrasado' : ROTULO_STATUS_CIA[d.status]}
                   </span>
@@ -99,7 +101,6 @@ export function ListaNumeradorCia(p: { unidade: UnidadeId; lista: DemandaCia[]; 
                 <span className="item-saida">{d.saida}</span>
                 {textoOrdemVerbal(d) && <span className="item-info">{textoOrdemVerbal(d)}</span>}
                 <span className="item-info">
-                  <span className="item-entrada">Entrada {formatarData(d.dataEntrada)}</span>
                   <span className="item-cat">{d.responsavel}</span>
                   <span className="item-prazo">
                     {missaoDe(p.missoesCgp, p.unidade, 'numerador', d.id) ? '✅ CGP · ' : ''}
