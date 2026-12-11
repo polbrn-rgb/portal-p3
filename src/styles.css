@@ -1184,6 +1184,15 @@ fieldset:has(> .erro-campo) > legend {
   .item-cia .item-prazo { grid-area: 1 / 4; }
   .item-cia .item-topo .selo { grid-area: 1 / 5; }
 
+  /* Numerador da Cia: coluna extra com a data de entrada. */
+  .item-demanda.item-cia-num {
+    grid-template-columns: 80px minmax(0, 1fr) 140px 190px 150px 120px;
+  }
+  .item-cia-num .item-entrada { grid-area: 1 / 3; }
+  .item-cia-num .item-cat { grid-area: 1 / 4; }
+  .item-cia-num .item-prazo { grid-area: 1 / 5; }
+  .item-cia-num .item-topo .selo { grid-area: 1 / 6; }
+
   .item-demanda:hover {
     box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
   }
