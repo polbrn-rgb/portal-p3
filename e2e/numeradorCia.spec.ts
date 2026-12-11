@@ -22,6 +22,9 @@ test('Numerador da Cia: número 8BPMM-xxx/303/AA e prazo na Agenda', async ({ pa
   await expect(page.locator('.numero-gerado')).toHaveText(new RegExp(`^OFÍCIO 8BPMM-\\d{3}/303/${ano}$`));
   await page.getByRole('link', { name: 'Voltar ao Numerador' }).click();
   await expect(page.getByText(assunto)).toBeVisible();
+  // A data de entrada aparece na lista (celular e computador).
+  const [aaaa, mm, dd] = prazo.split('-');
+  await expect(page.getByRole('link', { name: new RegExp(assunto) }).locator('.item-entrada')).toHaveText(`Entrada ${dd}/${mm}/${aaaa}`);
 
   // Backup no computador da Cia: Excel com o numerador (e a produção), com o nome da Cia e a data.
   await expect(sobraLateral(page)).resolves.toBeLessThanOrEqual(0);

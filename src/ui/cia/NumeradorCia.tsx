@@ -87,7 +87,7 @@ export function ListaNumeradorCia(p: { unidade: UnidadeId; lista: DemandaCia[]; 
           return (
             <li key={d.id}>
               <a
-                className={`item-demanda item-cia ${atrasada ? 'borda-atrasado' : d.status === 'concluida' ? 'borda-enc-aceito' : 'borda-enc-novo'}`}
+                className={`item-demanda item-cia item-cia-num ${atrasada ? 'borda-atrasado' : d.status === 'concluida' ? 'borda-enc-aceito' : 'borda-enc-novo'}`}
                 href={`#/numerador/${d.id}`}
               >
                 <span className="item-topo">
@@ -99,6 +99,7 @@ export function ListaNumeradorCia(p: { unidade: UnidadeId; lista: DemandaCia[]; 
                 <span className="item-saida">{d.saida}</span>
                 {textoOrdemVerbal(d) && <span className="item-info">{textoOrdemVerbal(d)}</span>}
                 <span className="item-info">
+                  <span className="item-entrada">Entrada {formatarData(d.dataEntrada)}</span>
                   <span className="item-cat">{d.responsavel}</span>
                   <span className="item-prazo">
                     {missaoDe(p.missoesCgp, p.unidade, 'numerador', d.id) ? '✅ CGP · ' : ''}
