@@ -16,7 +16,7 @@ import type { DadosDemanda } from '../domain/demanda';
 import { hojeISO } from '../domain/datas';
 import { contatosDe, normalizarContato, type ContatoEmail } from '../domain/contatoEmail';
 import { bloqueadosDe } from '../domain/emailBloqueado';
-import { aplicarModelo, assuntoDoEmail, modelosDe, trocarNumeroProvisorio, type ModeloEmail, type ModoEmail } from '../domain/modeloEmail';
+import { aplicarModelo, assuntoDoEmail, limitarAssunto, modelosDe, trocarNumeroProvisorio, type ModeloEmail, type ModoEmail } from '../domain/modeloEmail';
 import {
   CID_CHEFE,
   CID_TRANSMISSOR,
@@ -133,7 +133,7 @@ export async function enviarEmailAtalho(db: Firestore, p: PedidoAtalho, aoProgre
     refId: p.refId,
     para: listaEmails(p.email.para),
     cc: listaEmails(p.email.cc),
-    assunto: `MENSAGEM ELETRÔNICA Nº ${nMsg} - ${p.email.assunto.trim()}`,
+    assunto: limitarAssunto(`MENSAGEM ELETRÔNICA Nº ${nMsg} - ${p.email.assunto.trim()}`),
     numeroMensagem: nMsg,
     demandaNumero: numero,
     transmissor: idAssinatura(p.email.transmissor),

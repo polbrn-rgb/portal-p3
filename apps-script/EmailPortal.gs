@@ -45,7 +45,7 @@ function enviarEmailPortal_(d) {
   var imagens = d.imagens || {};
   if (!imagens.chefe || !imagens.transmissor) throw new Error('O e-mail veio sem as assinaturas. Monte de novo pelo portal.');
   var anexos = (d.anexos || []).map(anexoEmail_).concat(anexosDoOriginal_(d));
-  var msg = GmailApp.createDraft((d.para || []).join(','), d.assunto, htmlParaTexto_(d.html), {
+  var msg = GmailApp.createDraft((d.para || []).join(','), assuntoCurto_(d.assunto), htmlParaTexto_(d.html), {
     htmlBody: d.html,
     cc: (d.cc || []).join(','),
     name: CONFIG_P3.NOME_PORTAL,
@@ -66,6 +66,12 @@ function enviarEmailPortal_(d) {
 }
 
 /** Anexo guardado no banco só até o e-mail sair ('pdf' = pedidos antigos; 'arquivo' = PDF, Word, Excel, imagem…). */
+/** O Gmail recusa assunto muito longo: pedidos já gravados (e reenviados) também saem cortados. */
+function assuntoCurto_(assunto) {
+  var t = String(assunto || '');
+  return t.length <= 200 ? t : t.slice(0, 199).replace(/\s+$/, '') + '…';
+}
+
 function anexoDoBanco_(a) {
   return a.tipo === 'pdf' || a.tipo === 'arquivo';
 }
