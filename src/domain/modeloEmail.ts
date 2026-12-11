@@ -137,7 +137,13 @@ export function paraDaResposta(remetente: string | undefined, contatos: readonly
 
 /** "OFÍCIO Nº 8BPMM-2219/03/26 - Policiamento do evento" */
 export function assuntoDoEmail(tipo: string, numero: string, demanda: string): string {
-  return `${tituloDoTipo(tipo)} Nº ${numero} - ${demanda.replace(/\s+/g, ' ').trim()}`;
+  return limitarAssunto(`${tituloDoTipo(tipo)} Nº ${numero} - ${demanda.replace(/\s+/g, ' ').trim()}`);
+}
+
+/** O Gmail recusa assunto muito longo ("Argumento grande demais: subject"): corta com reticências. */
+export const LIMITE_ASSUNTO_EMAIL = 200;
+export function limitarAssunto(assunto: string): string {
+  return assunto.length <= LIMITE_ASSUNTO_EMAIL ? assunto : `${assunto.slice(0, LIMITE_ASSUNTO_EMAIL - 1).trimEnd()}…`;
 }
 
 /** Prévia antes de salvar: o nº ainda não existe ("8BPMM-____/03/26"). */
