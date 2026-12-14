@@ -3,17 +3,20 @@ import { getApps, initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { entrar, irPara, sobraLateral } from './ajuda';
 import { SENHA_TESTE } from './dados';
+import { mapaVazio, textoDoLancamento } from '../src/domain/mapaForca';
 
 const admin = () => getFirestore(getApps()[0] ?? initializeApp({ projectId: 'demo-portal-p3' }));
 
 // Operações → Mapa Força: preenche uma vez, escolhe o período, muda um dia e copia o lançamento para o SICOORDOP.
 test('Mapa Força: padrão, dia diferente, conferência e lançamento copiado', async ({ page, context }, info) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await context.grantPermissions(['clipboard-write']);
   const operacao = info.project.name === 'celular' ? 'IMPACTO' : 'BLOQUEIO';
-  await entrar(page, 'p3', SENHA_TESTE);
-  await irPara(page, /^Operações/);
-  await page.getByRole('navigation', { name: 'Operações' }).getByRole('link', { name: 'Mapa Força' }).click();
-  await expect(page.getByRole('heading', { name: 'Mapa Força', level: 2 })).toBeVisible();
+  await abrirMapaForca(page);
+  // Guarda o que o portal copia (a cópia de verdade continua): ler a área de transferência trava no CI.
+  await page.evaluate(() => {
+    const copiar = navigator.clipboard.writeText.bind(navigator.clipboard);
+    navigator.clipboard.writeText = (t) => copiar(t).then(() => void ((window as unknown as { copiado: string }).copiado = t));
+  });
 
   const periodo = page.getByRole('group', { name: 'Período' });
   await periodo.getByLabel(/^De/).fill('2026-12-21');
@@ -49,7 +52,7 @@ test('Mapa Força: padrão, dia diferente, conferência e lançamento copiado', 
 
   await page.getByRole('button', { name: /Copiar lançamento \(3 dias\)/ }).click();
   await expect(page.getByRole('status')).toContainText('Lançamento de 3 dias copiado');
-  const copiado = JSON.parse(await page.evaluate(() => navigator.clipboard.readText()));
+  const copiado = JSON.parse(await page.evaluate(() => (window as unknown as { copiado: string }).copiado));
   expect(copiado.dias.map((d: { data: string; campos: Record<string, string> }) => [d.data, d.campos.cbsd])).toEqual([
     ['2026-12-21', '145'],
     ['2026-12-22', '80'],
@@ -66,7 +69,14 @@ test('Mapa Força: padrão, dia diferente, conferência e lançamento copiado', 
   await expect(novo.getByLabel('CB/SD PM')).toHaveValue('145');
   await expect(novo.getByLabel(/^Locais/)).toHaveValue('Área do Batalhão');
 
-  // O favorito no SICOORDOP (falso, no navegador de teste): lança os 3 dias e mostra o nº de cada mapa.
+});
+
+// O favorito (do build publicado) num SICOORDOP falso: lança os 3 dias, mostra o nº de cada mapa e para no erro.
+test('Mapa Força: o favorito lança dia por dia no SICOORDOP e para no primeiro erro', async ({ page }) => {
+  const operacao = 'IMPACTO';
+  const padrao = { ...mapaVazio(), operacao, qtd: { cbsd: '145' }, qtdCop: '145', locais: 'Área do Batalhão' };
+  const copiado = JSON.parse(textoDoLancamento({ de: '2026-12-21', ate: '2026-12-23', padrao, diferentes: { '2026-12-22': { ...padrao, qtd: { cbsd: '80' }, qtdCop: '80' } } }));
+  await abrirMapaForca(page);
   await page.getByText('Como lançar no SICOORDOP').click();
   const favorito = decodeURIComponent((await page.getByRole('link', { name: '🚓 Lançar Mapa Força' }).getAttribute('href'))!.replace(/^javascript:/, ''));
   const enviados = await sicoordopFalso(page);
@@ -113,4 +123,11 @@ async function sicoordopFalso(page: Page, falhaNoDia = 0) {
   });
   await page.goto('http://sicoordop.teste/mf/insere.php');
   return enviados;
+}
+
+async function abrirMapaForca(page: Page) {
+  await entrar(page, 'p3', SENHA_TESTE);
+  await irPara(page, /^Operações/);
+  await page.getByRole('navigation', { name: 'Operações' }).getByRole('link', { name: 'Mapa Força' }).click();
+  await expect(page.getByRole('heading', { name: 'Mapa Força', level: 2 })).toBeVisible();
 }
