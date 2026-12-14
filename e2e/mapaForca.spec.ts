@@ -43,6 +43,7 @@ test('Mapa Força: padrão, dia diferente, conferência e lançamento copiado', 
   const dia = page.getByRole('group', { name: 'Dia 22/12/2026' });
   await expect(dia.getByLabel('CB/SD PM')).toHaveValue('145');
   await dia.getByLabel('CB/SD PM').fill('80');
+  expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
   await dia.getByRole('button', { name: 'Voltar ao padrão' }).click();
   await expect(dia.getByLabel('CB/SD PM')).toHaveValue('145');
   await dia.getByLabel('CB/SD PM').fill('80');
