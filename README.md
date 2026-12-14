@@ -326,6 +326,20 @@ O QAP diário do CPA/M-11 (planilha "QAP MODELO CPC CORRETA": uma aba por dia, `
   `src/domain/qap.ts`; motor em `apps-script/Qap.gs`. Depois de atualizar: `npm run deploy:regras` e publicar o site;
   o Apps Script é publicado pelo GitHub no merge (veja `apps-script/LEIAME.md`).
 
+## Mapa Força (Operações → Mapa Força)
+
+Lançamento do Mapa Força no SICOORDOP (Mapa Força → Inserção) para vários dias de uma vez. Só a P/3.
+
+- Escolha o período (**De** / **Até**, no máximo 31 dias) e preencha o **padrão**: operação (igual à lista do
+  SICOORDOP), Cia, GP/Pel, município, horário, efetivo, meios, COP e locais (um por linha; acento, Ç e ponto saem
+  sozinhos, porque o SICOORDOP não grava).
+- **Dia diferente**: toque no dia (aparece ✏️) e mude só o que for diferente; **Voltar ao padrão** desfaz.
+- **📋 Copiar lançamento** confere todos os dias e copia o lançamento. O padrão fica salvo por operação
+  (`config/mapaForca`): na próxima vez, ao escolher a operação, os dados já vêm.
+- No SICOORDOP (computador logado na intranet), o favorito **Lançar Mapa Força** recebe o lançamento colado e faz
+  dia por dia: dados, Enviar, locais, FINALIZAR. *(Favorito em construção.)*
+- Regras em `src/domain/mapaForca.ts`.
+
 ## Backup
 
 Na lista de demandas, **Baixar planilha** gera um `.csv` com todas as demandas (colunas do numerador
