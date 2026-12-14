@@ -104,7 +104,7 @@ export function MapaForca() {
           titulo={`Dia ${formatarData(doDia)}`}
           valor={diferentes[doDia] ?? padrao}
           aoMudar={(d) => setDiferentes((x) => ({ ...x, [doDia]: d }))}
-          rodape={
+          topo={
             diferentes[doDia] ? (
               <button className="botao secundario" type="button" onClick={() => setDiferentes(({ [doDia]: _, ...resto }) => resto)}>
                 Voltar ao padrão
@@ -152,7 +152,7 @@ function Favorito() {
   );
 }
 
-function FormMapa(p: { titulo: string; valor: DadosMapa; aoMudar: (d: DadosMapa) => void; rodape?: ReactNode }) {
+function FormMapa(p: { titulo: string; valor: DadosMapa; aoMudar: (d: DadosMapa) => void; topo?: ReactNode }) {
   const v = p.valor;
   const erros: ErrosMapa = validarMapa(v);
   const mudar = (parte: Partial<DadosMapa>) => p.aoMudar({ ...v, ...parte });
@@ -170,6 +170,7 @@ function FormMapa(p: { titulo: string; valor: DadosMapa; aoMudar: (d: DadosMapa)
   return (
     <fieldset className="cartao grupo">
       <legend>{p.titulo}</legend>
+      {p.topo}
       <div className="grade">
         {lista('operacao', 'Operação', [['', 'Escolha…'], ...OPERACOES_SICOORDOP.map((o) => [o, o] as const)], erros.operacao)}
         <Campo rotulo="Município" erro={erros.municipio} obrigatorio>
@@ -221,7 +222,6 @@ function FormMapa(p: { titulo: string; valor: DadosMapa; aoMudar: (d: DadosMapa)
       <Campo rotulo="Locais (um por linha; sem acento, Ç ou ponto)" obrigatorio>
         <textarea rows={3} value={v.locais} placeholder="AREA DO BATALHAO" onChange={(e) => mudar({ locais: e.target.value })} />
       </Campo>
-      {p.rodape}
     </fieldset>
   );
 }
