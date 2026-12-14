@@ -1,17 +1,22 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { observarModelosMapa, salvarModeloMapa, type ModelosMapa } from '../../data/mapaForca';
 import { formatarData, hojeISO } from '../../domain/datas';
 import {
+  CIAS_SICOORDOP,
   diasComErro,
   diasDoPeriodo,
   erroDoPeriodo,
+  GPS_SICOORDOP,
   GRUPOS_MAPA,
   mapaVazio,
+  OPERACOES_SICOORDOP,
+  pedeObsCop,
   textoDoLancamento,
   validarMapa,
   type DadosMapa,
   type ErrosMapa,
 } from '../../domain/mapaForca';
+import { linkFavoritoMapaForca } from '../../lib/favoritoMapaForca';
 import { db } from '../../lib/firebase';
 import { useAoVivo } from '../../lib/useAoVivo';
 import { Campo } from '../Campo';
@@ -37,8 +42,8 @@ export function MapaForca() {
 
   function mudarPadrao(d: DadosMapa) {
     // Operação com padrão salvo: já vem com os números, horário e locais da última vez.
-    const salvo = d.operacao !== padrao.operacao ? modelos.valor?.[d.operacao.trim().toUpperCase()] : undefined;
-    setPadrao(salvo ? { ...salvo, operacao: d.operacao } : d);
+    const salvo = d.operacao !== padrao.operacao ? modelos.valor?.[d.operacao] : undefined;
+    setPadrao(salvo ? { ...mapaVazio(), ...salvo, operacao: d.operacao } : d);
   }
 
   async function copiar() {
@@ -110,7 +115,7 @@ export function MapaForca() {
           }
         />
       ) : (
-        <FormMapa titulo="Padrão (todos os dias)" valor={padrao} aoMudar={mudarPadrao} operacoes={Object.keys(modelos.valor ?? {})} />
+        <FormMapa titulo="Padrão (todos os dias)" valor={padrao} aoMudar={mudarPadrao} />
       )}
 
       <Mensagem tipo="erro">{erro || modelos.erro}</Mensagem>
@@ -120,27 +125,58 @@ export function MapaForca() {
           📋 Copiar lançamento ({dias.length} {dias.length === 1 ? 'dia' : 'dias'})
         </button>
       </div>
+      <Favorito />
     </section>
   );
 }
 
-function FormMapa(p: { titulo: string; valor: DadosMapa; aoMudar: (d: DadosMapa) => void; operacoes?: string[]; rodape?: ReactNode }) {
+/** Instruções e o link do favorito (o React não deixa pôr "javascript:" no href: vai pela referência). */
+function Favorito() {
+  const link = useRef<HTMLAnchorElement>(null);
+  useEffect(() => link.current?.setAttribute('href', linkFavoritoMapaForca()), []);
+  return (
+    <details className="cartao grupo">
+      <summary>Como lançar no SICOORDOP (no computador da intranet)</summary>
+      <ol className="ajuda-pendentes">
+        <li>
+          Só na primeira vez: arraste este botão para a barra de favoritos do navegador:{' '}
+          <a ref={link} className="botao secundario" onClick={(e) => e.preventDefault()}>
+            🚓 Lançar Mapa Força
+          </a>
+        </li>
+        <li>Aqui: preencha, escolha os dias e toque em <b>Copiar lançamento</b>.</li>
+        <li>No SICOORDOP (logado): abra <b>Mapa Força → Inserção</b> e clique no favorito.</li>
+        <li>Cole o lançamento (Ctrl+V) e clique em <b>Lançar</b>. Depois do primeiro dia ele pergunta se continua; no fim mostra o nº de cada mapa.</li>
+      </ol>
+    </details>
+  );
+}
+
+function FormMapa(p: { titulo: string; valor: DadosMapa; aoMudar: (d: DadosMapa) => void; rodape?: ReactNode }) {
   const v = p.valor;
   const erros: ErrosMapa = validarMapa(v);
   const mudar = (parte: Partial<DadosMapa>) => p.aoMudar({ ...v, ...parte });
-  const texto = (k: 'operacao' | 'cia' | 'gp' | 'municipio', rotulo: string, erro?: string) => (
-    <Campo rotulo={rotulo} erro={erro} obrigatorio={k === 'operacao' || k === 'municipio'}>
-      <input value={v[k]} list={k === 'operacao' ? 'operacoes-mapa' : undefined} onChange={(e) => mudar({ [k]: e.target.value })} />
+  const lista = (k: 'operacao' | 'cia' | 'gp', rotulo: string, opcoes: readonly (readonly [string, string])[], erro?: string) => (
+    <Campo rotulo={rotulo} erro={erro} obrigatorio>
+      <select value={v[k]} onChange={(e) => mudar({ [k]: e.target.value })}>
+        {opcoes.map(([valor, nome]) => (
+          <option key={valor} value={valor}>
+            {nome}
+          </option>
+        ))}
+      </select>
     </Campo>
   );
   return (
     <fieldset className="cartao grupo">
       <legend>{p.titulo}</legend>
       <div className="grade">
-        {texto('operacao', 'Operação', v.operacao ? erros.operacao : undefined)}
-        {texto('municipio', 'Município', erros.municipio)}
-        {texto('cia', 'Cia')}
-        {texto('gp', 'GP/Pel')}
+        {lista('operacao', 'Operação', [['', 'Escolha…'], ...OPERACOES_SICOORDOP.map((o) => [o, o] as const)], erros.operacao)}
+        <Campo rotulo="Município" erro={erros.municipio} obrigatorio>
+          <input value={v.municipio} onChange={(e) => mudar({ municipio: e.target.value })} />
+        </Campo>
+        {lista('cia', 'Cia', CIAS_SICOORDOP)}
+        {lista('gp', 'GP/Pel', GPS_SICOORDOP)}
         <Campo rotulo="Início às" erro={erros.horario}>
           <input type="time" value={v.inicio} onChange={(e) => mudar({ inicio: e.target.value })} />
         </Campo>
@@ -148,14 +184,13 @@ function FormMapa(p: { titulo: string; valor: DadosMapa; aoMudar: (d: DadosMapa)
           <input type="time" value={v.termino} onChange={(e) => mudar({ termino: e.target.value })} />
         </Campo>
       </div>
-      <datalist id="operacoes-mapa">{p.operacoes?.map((o) => <option key={o} value={o} />)}</datalist>
       {GRUPOS_MAPA.map((g) => (
         <div key={g.titulo} role="group" aria-label={g.titulo}>
           <h3>{g.titulo}</h3>
           <div className="grade-postos">
-            {g.itens.map((i) => (
-              <Campo key={i} rotulo={i}>
-                <input inputMode="numeric" value={v.qtd[i] ?? ''} onChange={(e) => mudar({ qtd: { ...v.qtd, [i]: e.target.value } })} />
+            {g.itens.map(([c, rotulo]) => (
+              <Campo key={c} rotulo={rotulo}>
+                <input inputMode="numeric" maxLength={4} value={v.qtd[c] ?? ''} onChange={(e) => mudar({ qtd: { ...v.qtd, [c]: e.target.value } })} />
               </Campo>
             ))}
           </div>
@@ -169,12 +204,20 @@ function FormMapa(p: { titulo: string; valor: DadosMapa; aoMudar: (d: DadosMapa)
             <option value="NAO">NÃO</option>
           </select>
         </Campo>
-        {v.cop && (
-          <Campo rotulo="Quantidade de COP utilizada" obrigatorio erro={v.qtdCop ? erros.qtdCop : undefined}>
-            <input inputMode="numeric" value={v.qtdCop} onChange={(e) => mudar({ qtdCop: e.target.value })} />
-          </Campo>
-        )}
+        <Campo rotulo="Quantidade de COP utilizada" obrigatorio erro={v.qtdCop ? erros.qtdCop : undefined}>
+          <input inputMode="numeric" maxLength={3} value={v.qtdCop} onChange={(e) => mudar({ qtdCop: e.target.value })} />
+        </Campo>
       </div>
+      {!v.cop && (
+        <Campo rotulo="Motivo (sem COP)" obrigatorio erro={erros.motivoCop}>
+          <textarea rows={2} maxLength={255} value={v.motivoCop} onChange={(e) => mudar({ motivoCop: e.target.value })} />
+        </Campo>
+      )}
+      {pedeObsCop(v) && (
+        <Campo rotulo="Observação (menos COP que o efetivo)" obrigatorio erro={erros.obsCop}>
+          <textarea rows={2} maxLength={500} value={v.obsCop} onChange={(e) => mudar({ obsCop: e.target.value })} />
+        </Campo>
+      )}
       <Campo rotulo="Locais (um por linha; sem acento, Ç ou ponto)" obrigatorio>
         <textarea rows={3} value={v.locais} placeholder="AREA DO BATALHAO" onChange={(e) => mudar({ locais: e.target.value })} />
       </Campo>

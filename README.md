@@ -330,15 +330,20 @@ O QAP diário do CPA/M-11 (planilha "QAP MODELO CPC CORRETA": uma aba por dia, `
 
 Lançamento do Mapa Força no SICOORDOP (Mapa Força → Inserção) para vários dias de uma vez. Só a P/3.
 
-- Escolha o período (**De** / **Até**, no máximo 31 dias) e preencha o **padrão**: operação (igual à lista do
-  SICOORDOP), Cia, GP/Pel, município, horário, efetivo, meios, COP e locais (um por linha; acento, Ç e ponto saem
-  sozinhos, porque o SICOORDOP não grava).
+- Escolha o período (**De** / **Até**, no máximo 31 dias) e preencha o **padrão**: operação, Cia e GP/Pel (as mesmas
+  listas do SICOORDOP), município, horário, efetivo, meios, COP e locais (um por linha). Acento, Ç e ponto saem
+  sozinhos dos locais e textos, porque o SICOORDOP não grava.
+- Conferências do SICOORDOP já no portal: COP **NÃO** pede o motivo; **menos COP que o efetivo** (oficiais + praças)
+  pede a observação.
 - **Dia diferente**: toque no dia (aparece ✏️) e mude só o que for diferente; **Voltar ao padrão** desfaz.
-- **📋 Copiar lançamento** confere todos os dias e copia o lançamento. O padrão fica salvo por operação
-  (`config/mapaForca`): na próxima vez, ao escolher a operação, os dados já vêm.
-- No SICOORDOP (computador logado na intranet), o favorito **Lançar Mapa Força** recebe o lançamento colado e faz
-  dia por dia: dados, Enviar, locais, FINALIZAR. *(Favorito em construção.)*
-- Regras em `src/domain/mapaForca.ts`.
+- **📋 Copiar lançamento** confere todos os dias e copia. O padrão fica salvo por operação (`config/mapaForca`).
+- **Favorito "🚓 Lançar Mapa Força"** (em "Como lançar no SICOORDOP"; arraste uma vez para a barra de favoritos):
+  no SICOORDOP logado, em Mapa Força → Inserção, clique, cole o lançamento e **Lançar**. Ele faz, dia por dia, o
+  caminho da tela (grava o mapa, grava os locais, FINALIZAR), pergunta depois do 1º dia se continua, mostra o nº de
+  cada mapa e para no primeiro erro, dizendo quantos dias ficaram sem lançar (não lance de novo os que deram ✅).
+- Regras e campos do formulário do SICOORDOP em `src/domain/mapaForca.ts` (lista de operações copiada em 14/12/2026:
+  operação nova lá, acrescente em `OPERACOES_SICOORDOP`); o favorito em `src/lib/favoritoMapaForca.ts`. Se o
+  SICOORDOP mudar o formulário, o favorito para com erro no 1º dia: é preciso atualizar os nomes dos campos.
 
 ## Backup
 
