@@ -341,6 +341,13 @@ Lançamento do Mapa Força no SICOORDOP (Mapa Força → Inserção) para vário
   no SICOORDOP logado, em Mapa Força → Inserção, clique, cole o lançamento e **Lançar**. Ele faz, dia por dia, o
   caminho da tela (grava o mapa, grava os locais, FINALIZAR), pergunta depois do 1º dia se continua, mostra o nº de
   cada mapa e para no primeiro erro, dizendo quantos dias ficaram sem lançar (não lance de novo os que deram ✅).
+- **Números na planilha de resultado**: no fim o favorito deixa o resultado selecionado na caixa (Ctrl+C). No portal,
+  em **Números na planilha de resultado**, cole o link da planilha (fica salvo por operação) e o resultado, e toque
+  em **📊 Enviar para a planilha**. Na rodada seguinte o motor (`apps-script/MapaForca.gs`) procura cada data na
+  linha 1 de todas as abas e põe o nº do mapa na **linha 2**, embaixo dela. Célula já preenchida com outro nº não
+  muda, só avisa, e data que não está na planilha também só avisa; a resposta aparece no portal. Linha com ❌ não
+  vai. Só **Planilhas Google** (um .xlsx precisa antes de Arquivo → Salvar como Planilhas Google), e a conta do motor
+  precisa poder editar. O pedido fica em `config/mapaForca` (`envios`, um por operação).
 - Regras e campos do formulário do SICOORDOP em `src/domain/mapaForca.ts` (lista de operações copiada em 14/12/2026:
   operação nova lá, acrescente em `OPERACOES_SICOORDOP`); o favorito em `src/lib/favoritoMapaForca.ts`. Se o
   SICOORDOP mudar o formulário, o favorito para com erro no 1º dia: é preciso atualizar os nomes dos campos.
