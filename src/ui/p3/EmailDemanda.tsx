@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { assinaturaDe, observarAssinaturas, observarEmails, observarModelosEmail, ultimosEnderecos } from '../../data/emails';
 import { obterPendente } from '../../data/pendentes';
 import { hojeISO } from '../../domain/datas';
@@ -32,7 +32,7 @@ import {
 } from '../../domain/modeloEmail';
 import { erroDosAnexos } from '../../domain/anexoEmail';
 import { type Pendente } from '../../domain/pendente';
-import { emailEscolta, type CiaEscolta } from '../../domain/escolta';
+import { emailEscolta, soOficioEscolhido, type CiaEscolta } from '../../domain/escolta';
 import { AnexosEmail } from './AnexosEmail';
 import { desenharAssinatura } from '../../lib/assinatura';
 import { db } from '../../lib/firebase';
@@ -123,19 +123,18 @@ export function EmailDemanda(p: Props) {
   const modos = MODOS_EMAIL.filter((m) => m === 'novo' || doEmail);
   const listaModelos = modelos.valor ?? [];
 
-  // E-mail de escolta aberto: acompanha a Cia (FT marcada/desmarcada), o nº do ofício e o PDF escolhido depois.
+  // E-mail de escolta aberto: acompanha a Cia (FT marcada/desmarcada), o nº do ofício e o PDF do ofício escolhido.
   const esc = p.escolta;
+  const pdfAnterior = useRef<File | null>(null);
   useEffect(() => {
     if (!esc) return;
     const e = emailEscolta(esc.cia, esc.oficio);
-    aoMudar((a) =>
-      a?.extra
-        ? { ...a, fonte: { ao: e.ao, corpo: e.corpo }, extra: e.extra, arquivos: esc.pdf && !a.gmailId && !a.arquivos.includes(esc.pdf) ? [...a.arquivos, esc.pdf] : a.arquivos }
-        : a,
-    );
+    const anterior = pdfAnterior.current;
+    pdfAnterior.current = esc.pdf;
+    aoMudar((a) => (a?.extra ? { ...a, fonte: { ao: e.ao, corpo: e.corpo }, extra: e.extra, ...soOficioEscolhido(a.arquivos, esc.pdf, anterior) } : a));
   }, [esc?.cia, esc?.oficio, esc?.pdf, aoMudar]);
 
-  /** O ofício vai junto: os anexos do e-mail que chegou (pelo Gmail) ou o PDF escolhido no campo da escolta. */
+  /** Vai só o PDF do ofício escolhido; sem ele (não deu para ler), encaminha o e-mail que chegou com os anexos. */
   function abrirEscolta(e: NonNullable<Props['escolta']>) {
     const gmailId = gmailIdDaPendente(pendente) || undefined;
     const t = emailEscolta(e.cia, e.oficio);
@@ -145,11 +144,12 @@ export function EmailDemanda(p: Props) {
       fonte: { ao: t.ao, corpo: t.corpo },
       preenchido: { ao: '', corpo: '' },
       dados: { para: '', cc: EMAIL_FUNCIONAL, ao: '', assunto: '', corpo: '', transmissor: p.responsaveis.includes(p.demanda.responsavel) ? p.demanda.responsavel : '', anexarPlanilha: false },
-      arquivos: !gmailId && e.pdf ? [e.pdf] : [],
+      arquivos: [],
       imagens: { chefe: '', transmissor: '' },
       faltaAssinatura: '',
       gmailId,
       extra: t.extra,
+      ...soOficioEscolhido([], e.pdf),
     });
   }
 

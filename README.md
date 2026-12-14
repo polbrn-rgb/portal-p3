@@ -217,7 +217,8 @@ histórico das demandas.
   (`apps-script/Escolta.gs`) grava a linha na primeira linha livre da planilha (controle, assunto, nome, ofício, data,
   horário, destino, data de envio e "responsável - nº"). O botão **🚓 E-mail de Escolta** monta a mensagem
   ("Do Ch Seç P/3", "Ao Sr. Cmt Xª Cia.", "Assunto: Solicitação de Escolta.", "Anexo: Ofício nº.") com o ofício
-  anexo (o PDF escolhido ou, se a demanda veio de e-mail, os anexos dele). Planilha de outro ano: troque
+  anexo: vai **só o PDF do ofício desta demanda** (e-mail com vários ofícios não leva os outros; trocar o ofício troca o
+  anexo). Só se o PDF não puder ser lido o e-mail que chegou é encaminhado com os anexos dele. Planilha de outro ano: troque
   `PLANILHA_ESCOLTA` no `Motor.gs`.
 - **Excluir demanda**: lixeira 🗑️ ao lado de cada demanda do Numerador, com confirmação. Some do Numerador, das
   Cias e do Checklist Operações; o motor apaga os eventos dela nas agendas (inclusive a do CFP) e manda a pasta do CFP

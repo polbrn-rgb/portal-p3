@@ -1,4 +1,5 @@
 import { ehDataISO } from './datas';
+import type { ModoEmail } from './modeloEmail';
 
 // Numerador → categoria "Escoltas": dados da planilha "Escolta de Preso" (o motor grava a linha) e o e-mail de escolta.
 // Rodízio: 1ª, 2ª, 3ª, 4ª e 6ª Cia PM. A Cia FT só entra quando a P/3 marca (escolta especial) e não mexe na vez das outras.
@@ -49,6 +50,14 @@ export function emailEscolta(cia: CiaEscolta, oficio: string) {
     corpo: 'Incumbiu-me o Sr. Cmt de enviar a V.S.ª o expediente anexo, para conhecimento e demais providências.',
     extra: { de: 'Ch Seç P/3', titulo: 'MENSAGEM', assunto: 'Solicitação de Escolta.', anexo: oficio.trim() ? `Ofício ${oficio.trim()}.` : '' },
   };
+}
+
+/**
+ * Só o ofício escolhido vai no e-mail de escolta: troca o PDF anterior (outro ofício) pelo novo e, com o PDF em mãos,
+ * deixa de encaminhar o e-mail que chegou (o motor juntaria todos os anexos dele). Anexos postos à mão continuam.
+ */
+export function soOficioEscolhido(arquivos: readonly File[], pdf: File | null, anterior?: File | null): { modo?: ModoEmail; gmailId?: undefined; arquivos?: File[] } {
+  return pdf ? { modo: 'novo', gmailId: undefined, arquivos: [...arquivos.filter((f) => f !== anterior && f !== pdf), pdf] } : {};
 }
 
 /** Lê o ofício da Fundação Casa (textos do PDF, na ordem): interno(s), nº do ofício, data e hora da apresentação. */

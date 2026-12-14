@@ -44,6 +44,10 @@ test('Escoltas: campo da planilha, rodízio/FT, leitura do ofício e e-mail de e
   await expect(compor.getByLabel(/^Ao/)).toHaveValue('Ao Sr. Cmt Cia FT.');
   await expect(compor.getByLabel('Modelo')).toHaveCount(0);
   await expect(compor).toContainText('oficio.pdf');
+  // Trocou o ofício com o e-mail aberto: vai só o novo, não os dois.
+  await bloco.getByLabel(/Ofício \(PDF\)/).setInputFiles({ name: 'oficio2.pdf', mimeType: 'application/pdf', buffer: oficio });
+  await expect(compor).toContainText('oficio2.pdf');
+  await expect(compor).not.toContainText('oficio.pdf');
   await compor.getByLabel(/^Para/).fill('ft@teste.com');
   await compor.getByText(/^Prévia/).click();
   await expect(compor.locator('.previa-email-corpo')).toContainText('Anexo: Ofício 798/26.');

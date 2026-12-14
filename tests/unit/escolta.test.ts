@@ -2,7 +2,7 @@ import { deflateSync } from 'node:zlib';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, test } from 'vitest';
 import { codigoDoMotor } from '../appsScript';
-import { ciaDaEscolta, dadosDoOficio, emailEscolta, escoltaVazia, montarEscolta, nomeCiaEscolta, proximaCia, validarEscolta } from '../../src/domain/escolta';
+import { ciaDaEscolta, dadosDoOficio, emailEscolta, escoltaVazia, montarEscolta, nomeCiaEscolta, proximaCia, soOficioEscolhido, validarEscolta } from '../../src/domain/escolta';
 import { montarHtmlEmail } from '../../src/domain/email';
 import { textosDoPdf } from '../../src/lib/textoPdf';
 
@@ -58,6 +58,24 @@ describe('e-mail de escolta', () => {
     expect(html).toContain('Do Ch Seç P/3');
     expect(html).toContain('Assunto: Solicitação de Escolta.</p><p style="margin:0;text-align:left;margin-bottom:16px;">Anexo: Ofício 820/26.');
     expect(html).toContain('SOLICITAÇÃO DE CONFIRMAÇÃO DE RECEBIMENTO');
+  });
+});
+
+describe('e-mail de escolta: só o ofício escolhido vai anexo', () => {
+  const pdf = (n: string) => new File(['%PDF'], n, { type: 'application/pdf' });
+  const [of1, of2, extra] = [pdf('of1.pdf'), pdf('of2.pdf'), pdf('extra.pdf')];
+
+  test('com o PDF escolhido não encaminha o e-mail que chegou (iria com todos os ofícios)', () => {
+    expect(soOficioEscolhido([], of1)).toEqual({ modo: 'novo', gmailId: undefined, arquivos: [of1] });
+  });
+
+  test('trocar de ofício troca o anexo (não acumula) e mantém o que foi posto à mão', () => {
+    expect(soOficioEscolhido([extra, of1], of2, of1).arquivos).toEqual([extra, of2]);
+    expect(soOficioEscolhido([of1], of1, of1).arquivos).toEqual([of1]);
+  });
+
+  test('sem PDF (não deu para ler) não muda nada: segue encaminhando o original', () => {
+    expect(soOficioEscolhido([extra], null, of1)).toEqual({});
   });
 });
 
