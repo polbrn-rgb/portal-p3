@@ -13,7 +13,7 @@
  */
 
 /** Tem que ser igual ao VERSAO_LOGICA do Logica.gs (o diagnóstico confere: cole sempre os dois juntos). */
-var VERSAO_MOTOR = '2026-12-09';
+var VERSAO_MOTOR = '2026-12-14';
 var CONFIG_P3 = {
   PROJETO: 'portal-p3',
   AGENDA_CFP: '3be42784b6e4ea29cd4d52fab39246f1bc670a94b01486464a4e904a85945506@group.calendar.google.com',
@@ -88,7 +88,8 @@ var ARQUIVOS_DO_MOTOR = {
   Rac: 'processarRac_',
   BancoDados: 'processarBackupBanco_',
   Qap: 'processarQap_',
-  Escolta: 'processarEscoltas_'
+  Escolta: 'processarEscoltas_',
+  MapaForca: 'processarMapaForca_'
 };
 
 /** Rode UMA vez pelo editor: liga o motor a cada 10 minutos. */
@@ -340,6 +341,7 @@ function rodarMotor_(esperaMs, opcoes) {
       return n;
     }) || 0;
     etapa('Escoltas', processarEscoltas_);
+    etapa('Mapa Força', processarMapaForca_);
     etapa('Planilhas de resultado', function () {
       processarPlanilhas_();
       gravarResultados_();

@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { observarModelosMapa, salvarModeloMapa, type ModelosMapa } from '../../data/mapaForca';
+import { observarConfigMapa, pedirNumerosNaPlanilha, salvarModeloMapa, type ConfigMapa } from '../../data/mapaForca';
 import { formatarData, hojeISO } from '../../domain/datas';
 import {
+  chaveMapa,
   CIAS_SICOORDOP,
   diasComErro,
   diasDoPeriodo,
   erroDoPeriodo,
+  erroEnvioNumeros,
   GPS_SICOORDOP,
   GRUPOS_MAPA,
   mapaVazio,
   OPERACOES_SICOORDOP,
+  numerosDoLog,
   pedeObsCop,
   textoDoLancamento,
   validarMapa,
@@ -18,6 +21,7 @@ import {
 } from '../../domain/mapaForca';
 import { linkFavoritoMapaForca } from '../../lib/favoritoMapaForca';
 import { db } from '../../lib/firebase';
+import { normalizarLinkPlanilha } from '../../domain/planilhas';
 import { useAoVivo } from '../../lib/useAoVivo';
 import { Campo } from '../Campo';
 import { Mensagem } from '../Mensagem';
@@ -26,7 +30,7 @@ import { Mensagem } from '../Mensagem';
 // "Copiar lançamento" leva tudo para o favorito "Lançar Mapa Força", que lança dia por dia no SICOORDOP.
 
 export function MapaForca() {
-  const modelos = useAoVivo<ModelosMapa>((ok, erro) => observarModelosMapa(db, ok, erro), [], 'Não foi possível carregar os padrões salvos.');
+  const config = useAoVivo<ConfigMapa>((ok, erro) => observarConfigMapa(db, ok, erro), [], 'Não foi possível carregar os padrões salvos.');
   const [de, setDe] = useState(hojeISO());
   const [ate, setAte] = useState(hojeISO());
   const [padrao, setPadrao] = useState<DadosMapa>(mapaVazio);
@@ -42,7 +46,7 @@ export function MapaForca() {
 
   function mudarPadrao(d: DadosMapa) {
     // Operação com padrão salvo: já vem com os números, horário e locais da última vez.
-    const salvo = d.operacao !== padrao.operacao ? modelos.valor?.[d.operacao] : undefined;
+    const salvo = d.operacao !== padrao.operacao ? config.valor?.modelos[d.operacao] : undefined;
     setPadrao(salvo ? { ...mapaVazio(), ...salvo, operacao: d.operacao } : d);
   }
 
@@ -118,7 +122,7 @@ export function MapaForca() {
         <FormMapa titulo="Padrão (todos os dias)" valor={padrao} aoMudar={mudarPadrao} />
       )}
 
-      <Mensagem tipo="erro">{erro || modelos.erro}</Mensagem>
+      <Mensagem tipo="erro">{erro || config.erro}</Mensagem>
       <Mensagem tipo="aviso">{aviso}</Mensagem>
       <div className="barra-acoes">
         <button className="botao destaque" type="button" onClick={copiar}>
@@ -126,6 +130,7 @@ export function MapaForca() {
         </button>
       </div>
       <Favorito />
+      <Numeros operacao={padrao.operacao} config={config.valor} />
     </section>
   );
 }
@@ -147,8 +152,53 @@ function Favorito() {
         <li>Aqui: preencha, escolha os dias e toque em <b>Copiar lançamento</b>.</li>
         <li>No SICOORDOP (logado): abra <b>Mapa Força → Inserção</b> e clique no favorito.</li>
         <li>Cole o lançamento (Ctrl+V) e clique em <b>Lançar</b>. Depois do primeiro dia ele pergunta se continua; no fim mostra o nº de cada mapa.</li>
+        <li>No fim o resultado fica selecionado na caixa: copie (Ctrl+C) e cole abaixo, em <b>Números na planilha de resultado</b>.</li>
       </ol>
     </details>
+  );
+}
+
+/** Nºs dos mapas (resultado do favorito) -> linha 2 da planilha de resultado, embaixo da data (o motor grava). */
+function Numeros(p: { operacao: string; config?: ConfigMapa }) {
+  const [link, setLink] = useState<string | null>(null);
+  const [texto, setTexto] = useState('');
+  const [erro, setErro] = useState('');
+  const salvo = p.config?.planilhas[p.operacao] ?? '';
+  const envio = p.config?.envios[chaveMapa(p.operacao)];
+  useEffect(() => setLink(null), [p.operacao]);
+
+  async function enviar() {
+    const planilha = normalizarLinkPlanilha(link ?? salvo);
+    const numeros = numerosDoLog(texto);
+    const e = p.operacao ? erroEnvioNumeros(planilha, numeros) : 'Escolha a operação no padrão.';
+    setErro(e);
+    if (e || !planilha) return;
+    try {
+      await pedirNumerosNaPlanilha(db, p.operacao, planilha, numeros);
+      setTexto('');
+    } catch {
+      setErro('Não foi possível enviar. Tente de novo.');
+    }
+  }
+
+  return (
+    <fieldset className="cartao grupo">
+      <legend>Números na planilha de resultado</legend>
+      <p className="ajuda-pendentes">O motor põe o nº de cada mapa na linha 2, embaixo da data (linha 1), em qualquer aba. Célula já preenchida não muda.</p>
+      <Campo rotulo="Planilha de resultado (link)" obrigatorio>
+        <input inputMode="url" value={link ?? salvo} onChange={(e) => setLink(e.target.value)} placeholder="https://docs.google.com/spreadsheets/d/…" />
+      </Campo>
+      <Campo rotulo="Resultado do favorito (cole aqui)" obrigatorio>
+        <textarea rows={4} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="✅ 01/12/2026: mapa nº 21628170" />
+      </Campo>
+      <Mensagem tipo="erro">{erro || (envio?.status === 'erro' ? envio.resultado : '')}</Mensagem>
+      <Mensagem tipo="aviso">
+        {envio?.status === 'pedido' ? `Enviado: ${Object.keys(envio.numeros).length} nº(s). O motor grava em até 10 minutos.` : envio?.status === 'gravado' ? envio.resultado : ''}
+      </Mensagem>
+      <button className="botao" type="button" disabled={envio?.status === 'pedido'} onClick={enviar}>
+        📊 Enviar para a planilha
+      </button>
+    </fieldset>
   );
 }
 

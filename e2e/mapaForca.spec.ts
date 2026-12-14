@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { getApps, initializeApp } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { entrar, irPara, sobraLateral } from './ajuda';
 import { SENHA_TESTE } from './dados';
-import { mapaVazio, textoDoLancamento } from '../src/domain/mapaForca';
+import { mapaVazio, numerosDoLog, textoDoLancamento } from '../src/domain/mapaForca';
 
 const admin = () => getFirestore(getApps()[0] ?? initializeApp({ projectId: 'demo-portal-p3' }));
 
@@ -95,6 +95,11 @@ test('Mapa Força: o favorito lança dia por dia no SICOORDOP e para no primeiro
   ]);
   expect(enviados[3].campos).toMatchObject({ operacao, cbsd: '80', dt_inicio: '2026-12-22', cop_camera: 'SIM', "b'": 'Enviar' });
   expect(enviados[4].campos).toMatchObject({ logradouro: 'AREA DO BATALHAO', h2: '23:59', avancar: 'GRAVAR LOCAL' });
+  // No fim o resultado fica selecionado na caixa, pronto para copiar e colar no portal.
+  const resultado = caixa.getByLabel('Lançamento');
+  await expect(resultado).toBeEnabled();
+  expect(await resultado.evaluate((t: HTMLTextAreaElement) => t.value.slice(t.selectionStart, t.selectionEnd))).toBe(await caixa.getByRole('log').textContent());
+  expect(numerosDoLog(await resultado.inputValue())).toEqual({ '2026-12-21': '1001', '2026-12-22': '1002', '2026-12-23': '1003' });
 
   // Erro no 2º dia: para ali e avisa que os seguintes não foram lançados.
   const comErro = await sicoordopFalso(page, 2);
@@ -104,6 +109,50 @@ test('Mapa Força: o favorito lança dia por dia no SICOORDOP e para no primeiro
   await caixa.getByRole('button', { name: 'Lançar' }).click();
   await expect(caixa.getByRole('log')).toContainText('❌ 22/12/2026: o SICOORDOP não devolveu o nº do mapa. Parou aqui: 1 dia(s) seguinte(s) não foram lançados.');
   expect(comErro.filter((e) => e.url.startsWith('inserir.php'))).toHaveLength(2);
+  // Parou no erro: o resultado também fica na caixa, só com o dia que deu certo.
+  await expect(caixa.getByLabel('Lançamento')).toBeEnabled();
+  expect(numerosDoLog(await caixa.getByLabel('Lançamento').inputValue())).toEqual({ '2026-12-21': '1001' });
+});
+
+// Resultado do favorito -> pedido ao motor (nº de cada mapa na linha 2 da planilha de resultado) e a resposta dele.
+test('Mapa Força: envia os nºs dos mapas para a planilha de resultado', async ({ page }, info) => {
+  const operacao = info.project.name === 'celular' ? 'IMPACTO' : 'BLOQUEIO';
+  const ref = admin().doc('config/mapaForca');
+  await ref.set({ envios: { [operacao]: FieldValue.delete() }, planilhas: { [operacao]: FieldValue.delete() } }, { merge: true });
+  await abrirMapaForca(page);
+  await page.getByRole('group', { name: 'Padrão (todos os dias)' }).getByLabel(/^Operação/).selectOption(operacao);
+  const caixa = page.getByRole('group', { name: 'Números na planilha de resultado' });
+  const enviar = caixa.getByRole('button', { name: /Enviar para a planilha/ });
+
+  await enviar.click();
+  await expect(caixa.getByRole('alert')).toHaveText('Cole o link da planilha de resultado.');
+  await caixa.getByLabel(/^Planilha de resultado/).fill('https://drive.google.com/file/d/1YjjoA2AhIo0ofn8_48JwuqgDaw355lxX/view');
+  await caixa.getByLabel(/^Resultado do favorito/).fill('✅ 01/12/2026: mapa nº 21628170');
+  await enviar.click();
+  await expect(caixa.getByRole('alert')).toContainText('Salvar como Planilhas Google');
+
+  const link = 'https://docs.google.com/spreadsheets/d/1W9Hy67mHogZDjcyH0L3qRIwZEGTc1QMnz16QcH9Uuoo/edit?gid=0#gid=0';
+  await caixa.getByLabel(/^Planilha de resultado/).fill(link);
+  await caixa.getByLabel(/^Resultado do favorito/).fill('✅ 01/12/2026: mapa nº 21628170\n✅ 02/12/2026: mapa nº 21628178\n❌ 03/12/2026: erro. Parou aqui');
+  expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
+  await enviar.click();
+  await expect(caixa.getByRole('status')).toHaveText('Enviado: 2 nº(s). O motor grava em até 10 minutos.');
+  await expect(caixa.getByRole('alert')).toHaveCount(0);
+  await expect(enviar).toBeDisabled();
+  const planilha = 'https://docs.google.com/spreadsheets/d/1W9Hy67mHogZDjcyH0L3qRIwZEGTc1QMnz16QcH9Uuoo/edit#gid=0';
+  await expect.poll(async () => (await ref.get()).data()?.envios?.[operacao]).toEqual({ status: 'pedido', planilha: 'https://docs.google.com/spreadsheets/d/1W9Hy67mHogZDjcyH0L3qRIwZEGTc1QMnz16QcH9Uuoo/edit#gid=0', numeros: { '2026-12-01': '21628170', '2026-12-02': '21628178' }, resultado: '' });
+
+  // Resposta do motor aparece na tela; erro dele aparece como erro.
+  await ref.update({ [`envios.${operacao}.status`]: 'gravado', [`envios.${operacao}.resultado`]: '2 nº(s) gravado(s).' });
+  await expect(caixa.getByRole('status')).toHaveText('2 nº(s) gravado(s).');
+  await expect(enviar).toBeEnabled();
+  await ref.update({ [`envios.${operacao}.status`]: 'erro', [`envios.${operacao}.resultado`]: 'O motor não abriu a planilha' });
+  await expect(caixa.getByRole('alert')).toHaveText('O motor não abriu a planilha');
+
+  // O link fica guardado para a operação.
+  await page.reload();
+  await page.getByRole('group', { name: 'Padrão (todos os dias)' }).getByLabel(/^Operação/).selectOption(operacao);
+  await expect(page.getByRole('group', { name: 'Números na planilha de resultado' }).getByLabel(/^Planilha de resultado/)).toHaveValue(planilha);
 });
 
 /** SICOORDOP falso: a tela de inserção e as respostas de cada passo. falhaNoDia: o mapa desse dia não sai. */

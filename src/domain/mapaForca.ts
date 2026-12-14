@@ -130,3 +130,19 @@ export function montarLancamento(l: Lancamento): DiaSicoordop[] {
 }
 
 export const textoDoLancamento = (l: Lancamento) => JSON.stringify({ mapaForca: 1, dias: montarLancamento(l) });
+
+/** Chave da operação nos envios de números (o motor grava "envios.CHAVE": só letra, número e _). */
+export const chaveMapa = (operacao: string) => operacao.replace(/[^A-Z0-9]+/g, '_');
+
+/** O que o favorito mostra ("✅ 01/12/2026: mapa nº 21628170") -> { '2026-12-01': '21628170' }. Linhas com ❌ ficam fora. */
+export const numerosDoLog = (texto: string): Record<string, string> =>
+  Object.fromEntries(
+    [...texto.matchAll(/^(.*?)(\d{2})\/(\d{2})\/(\d{4})\D+?(\d+)/gm)].filter((m) => !m[1].includes('❌')).map((m) => [`${m[4]}-${m[3]}-${m[2]}`, m[5]]),
+  );
+
+/** Erro do envio dos números para a planilha de resultado (só Planilhas Google: .xlsx o motor não consegue escrever). */
+export function erroEnvioNumeros(link: string | null, numeros: Record<string, string>): string {
+  if (!link) return 'Cole o link da planilha de resultado.';
+  if (!link.startsWith('https://docs.google.com/spreadsheets/')) return 'Arquivo .xlsx não recebe os números: no Drive, abra e use Arquivo → Salvar como Planilhas Google.';
+  return Object.keys(numeros).length ? '' : 'Cole o resultado do favorito (as linhas com ✅ e o nº do mapa).';
+}

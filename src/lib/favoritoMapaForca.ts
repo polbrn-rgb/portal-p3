@@ -40,6 +40,13 @@ export function favoritoMapaForca() {
     }
     lancar.disabled = true;
     texto.disabled = true;
+    await lancarDias(dias);
+    // O resultado fica selecionado na caixa: Ctrl+C e cola no portal (Números na planilha de resultado).
+    texto.disabled = false;
+    texto.value = registro.textContent ?? '';
+    texto.select();
+  };
+  const lancarDias = async (dias: { data: string; campos: Record<string, string>; locais: Record<string, string>[] }[]) => {
     for (let i = 0; i < dias.length; i++) {
       const dia = dias[i];
       const nome = dia.data.split('-').reverse().join('/');
