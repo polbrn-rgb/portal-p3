@@ -869,6 +869,8 @@ a.botao {
 
 .grade-postos .campo {
   font-size: 0.85rem;
+  /* Rótulos sem espaço (ÔNIBUS/CENTURION/GUARDIÃO) quebram em vez de alargar a página no celular. */
+  overflow-wrap: anywhere;
 }
 
 .lista-efetivo,

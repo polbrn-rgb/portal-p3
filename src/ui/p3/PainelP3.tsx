@@ -27,6 +27,7 @@ const Aperfeicoamento = sobDemanda(() => import('./Aperfeicoamento'), 'Aperfeico
 const ChecklistOperacoes = sobDemanda(() => import('./ChecklistOperacoes'), 'ChecklistOperacoes');
 const ControleOperacoes = sobDemanda(() => import('./ControleOperacoes'), 'ControleOperacoes');
 const BancoDados = sobDemanda(() => import('./BancoDados'), 'BancoDados');
+const MapaForca = sobDemanda(() => import('./MapaForca'), 'MapaForca');
 const DocumentosMensais = sobDemanda(() => import('./DocumentosMensais'), 'DocumentosMensais');
 const RacP3 = sobDemanda(() => import('./RacP3'), 'RacP3');
 const ProducaoP3 = sobDemanda(() => import('./ProducaoP3'), 'ProducaoP3');
@@ -50,6 +51,7 @@ const OPERACOES: SubAba[] = [
   { hash: '#/operacoes/rac', rotulo: 'RAC', Tela: () => <RacP3 /> },
   { hash: '#/operacoes/produtividade', rotulo: 'Produtividade', Tela: () => <ProducaoP3 /> },
   { hash: '#/operacoes/banco', rotulo: 'Banco de dados', Tela: () => <BancoDados /> },
+  { hash: '#/operacoes/mapa', rotulo: 'Mapa Força', Tela: () => <MapaForca /> },
 ];
 const PAINEL: SubAba[] = [
   { hash: '#/painel', rotulo: 'Prazos', Tela: () => <PainelPrazos /> },

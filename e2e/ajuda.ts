@@ -33,7 +33,9 @@ export async function entrarRE(page: Page, re: string, senha: string) {
 
 /** Quantos pixels a página passa da largura da tela (0 = sem rolagem para o lado). */
 export function sobraLateral(page: Page): Promise<number> {
-  return page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  // Compara com a tela do aparelho: no celular, o innerWidth cresce junto com a página que vaza (a conta dava 0).
+  const tela = page.viewportSize()!.width;
+  return page.evaluate((t) => document.documentElement.scrollWidth - t, tela);
 }
 
 /** Sai e espera a tela de login voltar (sem isso, o próximo login pode pegar a sessão antiga). */
