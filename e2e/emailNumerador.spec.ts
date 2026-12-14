@@ -113,8 +113,11 @@ test('demanda nova: só "Novo e-mail"; confere o e-mail antes de salvar e dá pa
   const bloco = page.getByRole('group', { name: 'E-mail', exact: true });
   await expect(bloco.getByRole('button')).toHaveText(['✉️ Novo e-mail']);
 
+  // O Para da última vez chega depois do clique: espera chegar para só então apagar (senão ele volta e o teste oscila).
+  await admin().doc('config/emails').set({ numerador: { para: 'ultimo@teste.com', cc: '' } }, { merge: true });
   await bloco.getByRole('button', { name: /Novo e-mail/ }).click();
   const compor = page.getByRole('group', { name: 'Novo e-mail' });
+  await expect(compor.getByLabel(/^Para/)).not.toHaveValue('');
   await compor.getByLabel(/^Para/).fill('');
   expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
   await page.getByRole('button', { name: 'Salvar e enviar e-mail' }).click();
