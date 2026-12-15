@@ -258,6 +258,8 @@ describe('Gerador CPP', () => {
     ]);
     expect(r.arquivos[0].html).toContain('>CPP 1</td>');
     expect(r.arquivos[0].html).toContain('data:image/jpeg;base64,');
+    // O Google converte com o Chromium em modo de impressão: sem isto as cores de fundo somem do PDF.
+    expect(r.arquivos[0].html).toContain('print-color-adjust:exact');
     // Linhas alternadas: 1ª, 3ª, 5ª… em cinza (como na planilha antiga).
     expect(r.arquivos[0].html.match(/<tr class="cinza"><td class="ativ">(\w+)/g)?.slice(0, 2)).toEqual(['<tr class="cinza"><td class="ativ">Revista', '<tr class="cinza"><td class="ativ">PE']);
     expect(r.arquivos[0].html).toContain('RUA &lt;VILELA&gt;');

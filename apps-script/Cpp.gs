@@ -45,7 +45,7 @@ function htmlDosCpps(pedido, cpps) {
       linhas + '</table></div>';
   }).join('');
   return '<html><head><meta charset="utf-8"><style>' +
-    '@page{size:A4 portrait;margin:10mm 12mm}body{font-family:"Times New Roman",Times,serif;font-size:11px;color:#000}' +
+    '@page{size:A4 portrait;margin:10mm 12mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:"Times New Roman",Times,serif;font-size:11px;color:#000}' +
     'table{border-collapse:collapse;width:100%}.topo td{border:0;vertical-align:middle}.logo{width:90px;text-align:center}' +
     '.cab{text-align:center;font-size:15px;line-height:1.25}.cpc{font-size:11px;font-weight:bold}' +
     '.op{text-align:center;font-weight:bold;text-decoration:underline;font-size:12px;margin:8px 0 10px}' +
