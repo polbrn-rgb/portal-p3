@@ -256,7 +256,8 @@ describe('Gerador CPP', () => {
       'CPP 03 - OPERAÇÃO BRAVO 8 BPM/M.pdf',
       'CPPs (todos) - OPERAÇÃO BRAVO 8 BPM/M.pdf',
     ]);
-    expect(r.arquivos[0].html).toContain('<h2>CPP 1</h2>');
+    expect(r.arquivos[0].html).toContain('>CPP 1</td>');
+    expect(r.arquivos[0].html).toContain('data:image/jpeg;base64,');
     expect(r.arquivos[0].html).toContain('RUA &lt;VILELA&gt;');
     expect(r.arquivos[0].html).toContain('CPC  -  CPA/M-11  -  8º BPM/M');
     expect(r.arquivos[3].html.match(/page-break-after/g)).toHaveLength(2);
