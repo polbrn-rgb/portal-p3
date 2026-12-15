@@ -13,7 +13,7 @@
  */
 
 /** Tem que ser igual ao VERSAO_LOGICA do Logica.gs (o diagnóstico confere: cole sempre os dois juntos). */
-var VERSAO_MOTOR = '2026-12-14';
+var VERSAO_MOTOR = '2026-12-15';
 var CONFIG_P3 = {
   PROJETO: 'portal-p3',
   AGENDA_CFP: '3be42784b6e4ea29cd4d52fab39246f1bc670a94b01486464a4e904a85945506@group.calendar.google.com',
@@ -313,6 +313,7 @@ function rodarMotor_(esperaMs, opcoes) {
     var comeco = Date.now();
     props.setProperty('RODADA_INICIO', String(comeco));
     var tempos = {};
+    var erros = {};
     var etapa = function (nome, fn) {
       var t = Date.now();
       try {
@@ -320,6 +321,7 @@ function rodarMotor_(esperaMs, opcoes) {
       } catch (e) {
         // Uma etapa com erro não pode travar as outras: registra e tenta de novo na próxima rodada.
         console.error(nome + ': ' + e.message);
+        erros[nome] = String(e.message).slice(0, 300);
       } finally {
         tempos[nome] = Date.now() - t;
       }
@@ -372,7 +374,7 @@ function rodarMotor_(esperaMs, opcoes) {
     etapa('Fotos com mais de 15 dias', apagarFotosVencidas_);
     etapa('Ordens de serviço do CGP vencidas', apagarOrdensVencidas_);
     etapa('Anexos de e-mails parados', apagarAnexosParados_);
-    registrarRodada_(props, opcoes.origem || 'gatilho', comeco, tempos);
+    registrarRodada_(props, opcoes.origem || 'gatilho', comeco, tempos, erros);
   } finally {
     trava.releaseLock();
   }
@@ -492,7 +494,7 @@ function apagarOrdensVencidas_(forcar) {
 }
 
 /** Guarda o tempo da última rodada e o total do dia (o diagnóstico mostra; a cota do Google é por dia). */
-function registrarRodada_(props, origem, comeco, tempos) {
+function registrarRodada_(props, origem, comeco, tempos, erros) {
   var total = Date.now() - comeco;
   var dia = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyy-MM-dd');
   var hoje = {};
@@ -501,13 +503,63 @@ function registrarRodada_(props, origem, comeco, tempos) {
   } catch (e) {
     hoje = {};
   }
-  if (hoje.dia !== dia) hoje = { dia: dia, ms: 0, rodadas: 0, portal: 0 };
+  if (hoje.dia !== dia) hoje = { dia: dia, ms: 0, msGatilho: 0, rodadas: 0, portal: 0 };
   hoje.ms += total;
+  // A cota de ~90 min/dia é dos gatilhos; as rodadas pedidas pelo portal (app da web) ficam fora dela.
+  if (origem !== 'portal') hoje.msGatilho = (hoje.msGatilho || 0) + total;
   hoje.rodadas++;
   if (origem === 'portal') hoje.portal++;
+  var ultima = { em: new Date(comeco).toISOString(), origem: origem, ms: total, etapas: tempos };
   props.setProperties({
     TEMPO_DO_DIA: JSON.stringify(hoje),
-    ULTIMA_RODADA: JSON.stringify({ em: new Date(comeco).toISOString(), origem: origem, ms: total, etapas: tempos })
+    ULTIMA_RODADA: JSON.stringify(ultima)
+  });
+  try {
+    publicarSaude_(props, hoje, ultima, erros || {});
+  } catch (e) {
+    console.error('Saúde do portal: ' + e.message);
+  }
+}
+
+// Espaço do Drive: leitura mais lenta, então só uma vez por hora.
+var INTERVALO_DRIVE_MS = 60 * 60 * 1000;
+
+/**
+ * Administrador → Saúde do portal: resumo da rodada em saude/motor (só o Administrador lê).
+ * Uma gravação por rodada; o portal mostra ao vivo, sem consultar o Google.
+ */
+function publicarSaude_(props, hoje, ultima, erros) {
+  var agora = Date.now();
+  var drive = null;
+  try {
+    drive = JSON.parse(props.getProperty('DRIVE_ESPACO') || 'null');
+  } catch (e) {
+    drive = null;
+  }
+  if (!drive || agora - drive.lidoEm >= INTERVALO_DRIVE_MS) {
+    try {
+      drive = { usado: DriveApp.getStorageUsed(), limite: DriveApp.getStorageLimit(), lidoEm: agora };
+      props.setProperty('DRIVE_ESPACO', JSON.stringify(drive));
+    } catch (e) {
+      console.error('Espaço do Drive: ' + e.message);
+    }
+  }
+  var emails = null;
+  try {
+    emails = MailApp.getRemainingDailyQuota();
+  } catch (e) {
+    console.error('Cota de e-mails: ' + e.message);
+  }
+  var hora = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyyMMddHH');
+  gravarCampos_('saude/motor', {
+    versao: VERSAO_MOTOR,
+    ultimaRodada: ultima,
+    erros: erros,
+    dia: { dia: hoje.dia, ms: hoje.ms, msGatilho: hoje.msGatilho || 0, rodadas: hoje.rodadas, portal: hoje.portal },
+    pedidosNaHora: Number(CacheService.getScriptCache().get('cutucadas_' + hora)) || 0,
+    limitePedidosHora: LIMITE_CUTUCADAS_HORA,
+    emailsRestantes: emails,
+    drive: drive
   });
 }
 

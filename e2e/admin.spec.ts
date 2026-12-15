@@ -17,7 +17,7 @@ test('aba Administrador: senha própria, sub-abas e manutenção das listas do n
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
 
   const subabas = page.getByRole('navigation', { name: 'Administrador' });
-  await expect(subabas.getByRole('link')).toHaveText(['Numeração', 'Acessos', 'Listas do numerador', 'Assinaturas de e-mail', 'Modelos de e-mail', 'E-mails bloqueados', 'Pré-preenchimento', 'Zerar portal']);
+  await expect(subabas.getByRole('link')).toHaveText(['Numeração', 'Acessos', 'Listas do numerador', 'Assinaturas de e-mail', 'Modelos de e-mail', 'E-mails bloqueados', 'Pré-preenchimento', 'Saúde do portal', 'Zerar portal']);
   await expect(page.getByRole('heading', { name: 'Numeração' })).toBeVisible();
   expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
 
@@ -39,6 +39,19 @@ test('aba Administrador: senha própria, sub-abas e manutenção das listas do n
   await page.getByLabel('A partir dos dados de').fill('2000-01');
   await page.getByRole('button', { name: 'Salvar' }).click();
   await expect(page.getByText('Ligado a partir dos dados de JAN/2000.')).toBeVisible();
+  expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
+
+  // Saúde do portal: medidores do motor (dados do global-setup), uma coluna no celular.
+  await subabas.getByRole('link', { name: 'Saúde do portal' }).click();
+  await expect(page.getByRole('heading', { name: 'Saúde do portal' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Problema' })).toBeVisible();
+  const medidores = page.getByRole('list', { name: 'Medidores' }).getByRole('listitem');
+  await expect(medidores).toHaveCount(7);
+  await expect(medidores.filter({ hasText: 'Espaço do Drive' })).toHaveAttribute('data-nivel', 'critico');
+  await expect(medidores.filter({ hasText: 'Erros na última rodada' })).toContainText('Escoltas: Limite do Google');
+  await expect(medidores.filter({ hasText: /^🕒 Última rodada/ })).toHaveAttribute('data-nivel', 'ok');
+  await expect(page.getByRole('meter', { name: /Espaço do Drive/ })).toHaveAttribute('aria-valuenow', '93');
+  await expect(page.getByRole('list', { name: 'Etapas mais lentas' }).getByRole('listitem').first()).toHaveText('E-mails: 21,0 s');
   expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
 
   // Listas: incluir um responsável, ver no cadastro de demanda, retirar.

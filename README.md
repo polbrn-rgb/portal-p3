@@ -193,6 +193,11 @@ deixam essa conta **mudar contador** (a P/3 só avança de 1 em 1 ao cadastrar) 
   os eventos nas agendas e mandar as pastas do CFP para a lixeira; quando o contador "faltam X" chega a zero, a etapa 2
   apaga as demandas e define o número inicial. Ficam efetivo, contas, configurações e agenda do CFP. O que já foi
   gravado em planilhas do Drive e os relatórios em Word não são desfeitos.
+- **Saúde do portal**: medidores ao vivo da conta Google do motor: última rodada (motor parado?), tempo dos gatilhos
+  no dia (cota de ~90 min), duração da última rodada (limite de 6 min) e etapas mais lentas, pedidos do portal na hora
+  (limite de 120), e-mails que ainda dá para enviar no dia, espaço do Drive (lido 1 vez por hora) e erros da última
+  rodada. Verde até 70%, amarelo até 90%, vermelho acima. O motor grava `saude/motor` no fim de cada rodada (1 gravação;
+  só o Administrador lê). Depois de atualizar, cole de novo o **Motor.gs e o Logica.gs** no Apps Script.
 
 ## Agenda e pasta CFP (Apps Script)
 

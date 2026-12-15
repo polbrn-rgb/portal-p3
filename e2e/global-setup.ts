@@ -36,6 +36,19 @@ export default async function globalSetup() {
   }
   // Pré-preenchimento pela produção ligado desde sempre (o Administrador escolhe o mês; desligado é o padrão).
   await getFirestore(app).doc('config/producaoDocs').set({ inicio: '2000-01' });
+  // Administrador → Saúde do portal: uma rodada do motor com uma etapa em erro e o Drive quase cheio.
+  await getFirestore(app)
+    .doc('saude/motor')
+    .set({
+      versao: '2026-12-15',
+      ultimaRodada: { em: new Date().toISOString(), origem: 'gatilho', ms: 42000, etapas: { 'E-mails': 21000, Demandas: 9000, QAP: 4000 } },
+      erros: { Escoltas: 'Limite do Google' },
+      dia: { dia: '2000-01-01', ms: 0, msGatilho: 0, rodadas: 0, portal: 0 },
+      pedidosNaHora: 5,
+      limitePedidosHora: 120,
+      emailsRestantes: 90,
+      drive: { usado: 14e9, limite: 15e9, lidoEm: Date.now() },
+    });
   await getFirestore(app)
     .doc('efetivo/123456')
     .set({ re: '123456-7', posto: 'Cb PM', nomeGuerra: 'SILVA', telefone: '(11) 90000-0000' });
