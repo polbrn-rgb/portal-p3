@@ -9,6 +9,8 @@ const admin = () => getFirestore(getApps()[0] ?? initializeApp({ projectId: 'dem
 // Operações → Gerador CPP: preenche, vê as opções quando faltam pontos, confere a prévia e pede ao motor.
 test('Gerador CPP: opções de PE, PE O.Sv, prévia sem concomitância e pedido ao motor', async ({ page }, info) => {
   const operacao = 'CPP TESTE';
+  // Começa sem pedido: um pedido parado (de outra tentativa) deixaria o botão Gerar bloqueado.
+  if (info.project.name !== 'celular') await admin().doc('config/geradorCpp').delete();
   await entrar(page, 'p3', SENHA_TESTE);
   await irPara(page, /^Operações/);
   await page.getByRole('navigation', { name: 'Operações' }).getByRole('link', { name: 'Gerador CPP' }).click();
@@ -52,7 +54,10 @@ test('Gerador CPP: opções de PE, PE O.Sv, prévia sem concomitância e pedido 
 
   await page.getByRole('button', { name: 'Gerar 8 CPP(s) no Drive' }).click();
   await expect(page.getByText(`⏳ Gerando "${operacao} - 20-12-2026"`)).toBeVisible();
-  const salvo = (await admin().doc('config/geradorCpp').get()).data()!;
+  // A tela mostra o pedido antes de o banco confirmar: espera a gravação chegar.
+  const ler = async () => (await admin().doc('config/geradorCpp').get()).data();
+  await expect.poll(async () => (await ler())?.pedido?.status).toBe('pedido');
+  const salvo = (await ler())!;
   expect(salvo.pedido).toMatchObject({ status: 'pedido', pasta: `${operacao} - 20-12-2026`, horas: 8, termino: '23:00' });
   expect(salvo.pedido.cpps).toHaveLength(8);
   expect(salvo.modelos[operacao]).toMatchObject({ pes: 'Ponto A\nPonto B', seFaltarPonto: 'ajustar' });
