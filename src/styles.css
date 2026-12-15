@@ -4263,3 +4263,75 @@ li.agenda-linha {
   text-align: left;
   min-width: 140px;
 }
+
+/* ---------- Administrador → Saúde do portal (uma coluna no celular) ---------- */
+.saude-resumo {
+  margin: 12px 16px;
+  padding: 10px 14px;
+  border-radius: var(--raio);
+  font-weight: 600;
+  background: var(--cor-cartao);
+  border-left: 6px solid #9aa3ad;
+  overflow-wrap: anywhere;
+}
+
+.saude-grade {
+  list-style: none;
+  margin: 0 16px;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
+
+.saude-grade .cartao,
+.saude-grade + .cartao {
+  margin: 0;
+}
+
+.saude-grade + .cartao {
+  margin: 12px 16px;
+}
+
+.saude-medidor {
+  border-top: 6px solid #9aa3ad;
+  min-width: 0;
+}
+
+.saude-medidor h3,
+.saude-grade + .cartao h3 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+
+.saude-valor {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--cor-texto) !important;
+}
+
+.saude-detalhe {
+  margin-top: 6px !important;
+  font-size: 0.9rem;
+}
+
+.saude-barra {
+  height: 10px;
+  margin-top: 8px;
+  border-radius: 5px;
+  background: #e3e6ea;
+  overflow: hidden;
+}
+
+.saude-barra span {
+  display: block;
+  height: 100%;
+  background: #9aa3ad;
+}
+
+.nivel-ok { border-color: #2e7d32; }
+.nivel-ok .saude-barra span { background: #2e7d32; }
+.nivel-atencao { border-color: #e0a100; }
+.nivel-atencao .saude-barra span { background: #e0a100; }
+.nivel-critico { border-color: #c62828; }
+.nivel-critico .saude-barra span { background: #c62828; }

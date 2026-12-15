@@ -41,6 +41,7 @@ import {
 import { entrarAdmin, sairAdmin } from '../../lib/appAdmin';
 import { db as dbPrincipal } from '../../lib/firebase';
 import { AdminProducao } from './AdminProducao';
+import { AdminSaude } from './AdminSaude';
 import { AdminAcessos } from './AdminAcessos';
 import { AdminEmailsBloqueados } from './AdminEmailsBloqueados';
 import { AdminModelosEmail } from './AdminModelosEmail';
@@ -59,7 +60,7 @@ function motivo(falha: unknown): string {
   return `Erro: ${codigo || (falha as Error)?.message || 'desconhecido'}.`;
 }
 
-type SubAbaAdmin = 'numeracao' | 'acessos' | 'listas' | 'assinaturas' | 'modelosEmail' | 'bloqueados' | 'producao' | 'zerar';
+type SubAbaAdmin = 'numeracao' | 'acessos' | 'listas' | 'assinaturas' | 'modelosEmail' | 'bloqueados' | 'producao' | 'saude' | 'zerar';
 
 const SUBABAS: { id: SubAbaAdmin; href: string; rotulo: string }[] = [
   { id: 'numeracao', href: '#/admin', rotulo: 'Numeração' },
@@ -69,6 +70,7 @@ const SUBABAS: { id: SubAbaAdmin; href: string; rotulo: string }[] = [
   { id: 'modelosEmail', href: '#/admin/modelos-email', rotulo: 'Modelos de e-mail' },
   { id: 'bloqueados', href: '#/admin/emails-bloqueados', rotulo: 'E-mails bloqueados' },
   { id: 'producao', href: '#/admin/producao', rotulo: 'Pré-preenchimento' },
+  { id: 'saude', href: '#/admin/saude', rotulo: 'Saúde do portal' },
   { id: 'zerar', href: '#/admin/zerar', rotulo: 'Zerar portal' },
 ];
 
@@ -80,6 +82,7 @@ export function subAbaAdmin(rota: string): SubAbaAdmin {
   if (rota === '#/admin/emails-bloqueados') return 'bloqueados';
   if (rota === '#/admin/zerar') return 'zerar';
   if (rota === '#/admin/producao') return 'producao';
+  if (rota === '#/admin/saude') return 'saude';
   return 'numeracao';
 }
 
@@ -121,6 +124,7 @@ function ConteudoAdmin({ db, ativa }: { db: Firestore; ativa: SubAbaAdmin }) {
   if (ativa === 'listas') return <ManutencaoListas db={db} listas={listas.valor} erro={listas.erro} />;
   if (ativa === 'zerar') return <Zerar db={db} />;
   if (ativa === 'producao') return <AdminProducao db={db} />;
+  if (ativa === 'saude') return <AdminSaude db={db} />;
   if (ativa === 'acessos') return <AdminAcessos db={db} />;
   if (ativa === 'modelosEmail') return <AdminModelosEmail db={db} />;
   if (ativa === 'bloqueados') return <AdminEmailsBloqueados db={db} />;

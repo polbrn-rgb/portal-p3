@@ -13,6 +13,8 @@ function montar(agora = { valor: Date.parse('2026-11-21T12:00:00Z') }) {
   const props = new Map<string, string>();
   const cache = new Map<string, string>();
   const chamadas: string[] = [];
+  const leiturasDrive = { n: 0 };
+  const gravados: { caminho: string; corpo: unknown }[] = [];
   const ctx: Ctx = {} as Ctx;
   const DateReal = Date;
   // Relógio controlado pelo teste.
@@ -41,6 +43,8 @@ function montar(agora = { valor: Date.parse('2026-11-21T12:00:00Z') }) {
     },
     Utilities: { formatDate: (d: Date) => d.toISOString().slice(0, 13).replace(/\D/g, '') },
     ContentService: { createTextOutput: (t: string) => t },
+    DriveApp: { getStorageUsed: () => { leiturasDrive.n++; return 6e9; }, getStorageLimit: () => 15e9 },
+    MailApp: { getRemainingDailyQuota: () => 87 },
   });
   runInNewContext(codigoDoMotor(), ctx);
   const etapas = [
@@ -50,6 +54,11 @@ function montar(agora = { valor: Date.parse('2026-11-21T12:00:00Z') }) {
     'apagarOrdensVencidas_', 'apagarAnexosParados_', 'processarEscoltas_', 'processarMapaForca_', 'processarCpp_',
   ];
   for (const nome of etapas) ctx[nome] = () => chamadas.push(nome);
+  // Gravações no Firestore (saude/motor); os testes que leem o Firestore trocam por outro.
+  ctx.firestore_ = (_metodo: string, caminho: string, corpo: unknown) => {
+    gravados.push({ caminho, corpo });
+    return { status: 200, json: {} };
+  };
   let fila: { nome: string; dados: Record<string, unknown> }[] = [];
   ctx.consultarPendentes_ = () => fila;
   ctx.processarDemanda_ = (p: { nome: string }) => {
@@ -61,6 +70,8 @@ function montar(agora = { valor: Date.parse('2026-11-21T12:00:00Z') }) {
     props,
     chamadas,
     agora,
+    gravados,
+    leiturasDrive,
     porFila: (nomes: string[]) => (fila = nomes.map((nome) => ({ nome, dados: {} }))),
     limpar: () => (chamadas.length = 0),
   };
@@ -144,6 +155,44 @@ describe('rodada do motor', () => {
     const dia = JSON.parse(m.props.get('TEMPO_DO_DIA')!);
     expect(dia).toMatchObject({ rodadas: 2, portal: 1 });
     expect(JSON.parse(m.props.get('ULTIMA_RODADA')!)).toMatchObject({ origem: 'portal' });
+  });
+
+  test('publica a saúde do portal em saude/motor a cada rodada (Drive só 1 vez por hora)', () => {
+    const camposParaJs = m.ctx.camposParaJs as (f: unknown) => Record<string, any>;
+    const saude = () => {
+      const g = m.gravados.filter((x) => x.caminho.includes('/saude/motor?'));
+      return camposParaJs((g[g.length - 1].corpo as { fields: unknown }).fields);
+    };
+    m.ctx.etapaQueFalha = () => {
+      throw new Error('cota do Google');
+    };
+    m.ctx.processarEscoltas_ = m.ctx.etapaQueFalha;
+    m.ctx.processarPendentes();
+    expect(saude()).toMatchObject({
+      dia: { rodadas: 1, portal: 0 },
+      ultimaRodada: { origem: 'gatilho' },
+      erros: { Escoltas: 'cota do Google' },
+      emailsRestantes: 87,
+      drive: { usado: 6e9, limite: 15e9 },
+      limitePedidosHora: 120,
+    });
+    expect(saude().dia.msGatilho).toBe(saude().dia.ms);
+
+    m.ctx.processarEscoltas_ = () => undefined;
+    m.agora.valor += 10 * MIN;
+    m.ctx.doPost({ parameter: {} });
+    expect(saude()).toMatchObject({ dia: { rodadas: 2, portal: 1 }, ultimaRodada: { origem: 'portal' }, erros: {}, pedidosNaHora: 1 });
+    expect(m.leiturasDrive.n).toBe(1);
+    m.agora.valor += 60 * MIN;
+    m.ctx.processarPendentes();
+    expect(m.leiturasDrive.n).toBe(2);
+  });
+
+  test('falha ao publicar a saúde não derruba a rodada', () => {
+    m.ctx.firestore_ = () => ({ status: 500, json: {} });
+    m.ctx.processarPendentes();
+    expect(m.chamadas.some((c) => c.startsWith('erro:Saúde do portal'))).toBe(true);
+    expect(m.props.get('ULTIMA_RODADA')).toBeTruthy();
   });
 
   test('a URL pública tem limite de rodadas e de pedidos de senha por hora', () => {
