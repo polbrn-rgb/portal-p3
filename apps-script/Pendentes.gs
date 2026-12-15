@@ -5,6 +5,10 @@
 
 var FOLGA_EMAILS_MS = 10 * 60 * 1000;
 var MAX_CONVERSAS_EMAILS = 200; // por rodada (de 50 em 50)
+// O Gmail busca pela hora em que o e-mail CHEGOU, mas msg.getDate() é a hora em que foi ENVIADO. Encaminhado pelo
+// Outlook pode chegar com atraso; se o atraso passar da folga, o e-mail nunca mais entrava. Aceita até 2 dias de atraso
+// (o id fixo "email_" + id da mensagem impede duplicar).
+var ATRASO_MAX_EMAILS_MS = 48 * 3600 * 1000;
 
 /**
  * Traz os e-mails que chegaram no Gmail do portal desde a última busca: de qualquer remetente, menos os que o
@@ -28,7 +32,7 @@ function importarEmails_() {
     conversas.forEach(function (conversa) {
       var trouxe = false;
       conversa.getMessages().forEach(function (msg) {
-        if (msg.getDate().getTime() < desde) return;
+        if (msg.getDate().getTime() < desde - ATRASO_MAX_EMAILS_MS) return;
         if (bloqueados === null) bloqueados = lerBloqueados_();
         var corpo = msg.getPlainBody();
         var entrada = entradaDoEmail(msg.getFrom(), corpo, CONFIG_P3, bloqueados);
@@ -160,6 +164,12 @@ function guardarPdfNoBanco_(blob, nome) {
   var c = firestore_('post', caminhoDocs_() + '/arquivos?documentId=' + id, { fields: campos });
   if (c.status !== 200) throw new Error('Firestore ' + c.status + ': ' + JSON.stringify(c.json));
   return id;
+}
+
+/** Rode pelo editor para reler os e-mails dos últimos 2 dias (traz os que ficaram para trás; não duplica). */
+function buscarEmailsDeNovo() {
+  PropertiesService.getScriptProperties().setProperty('EMAILS_DESDE', String(Date.now() - ATRASO_MAX_EMAILS_MS));
+  Logger.log(importarEmails_() + ' e-mail(s) recuperado(s) na aba Demandas Pendentes.');
 }
 
 /** Rode pelo editor para buscar os e-mails agora e ver quantos entraram. */
