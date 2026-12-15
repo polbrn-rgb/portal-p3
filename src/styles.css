@@ -4244,3 +4244,22 @@ li.agenda-linha {
   outline: 2px solid var(--cor-secundaria);
   outline-offset: 1px;
 }
+
+/* Operações → Gerador CPP: a tabela da prévia rola dentro do cartão (fieldset não encolhe sozinho no celular). */
+.gerador-cpp fieldset {
+  min-width: 0;
+}
+
+.gerador-cpp .tabela-cias {
+  font-size: 0.85rem;
+}
+
+.gerador-cpp .tabela-cias th,
+.gerador-cpp .tabela-cias td {
+  padding: 6px 4px;
+}
+
+.gerador-cpp .tabela-cias td:last-child {
+  text-align: left;
+  min-width: 140px;
+}
