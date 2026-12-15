@@ -118,6 +118,24 @@ contam os 15 dias a partir dessa data (saem a partir de 07/12/2026). O prazo fic
 
 Banco: `cgpMissoes`, `ordensCgp` (+ `ordensCgp/{id}/partes`), `recadosCgp`, `fotosCgp` + `fotosCgpDados`, `fotosEncaminhadas` + `fotosEncaminhadasDados`.
 
+## Gerador CPP (Operações)
+
+**Operações → Gerador CPP** (só a P/3) monta o Cartão de Prioridade de Patrulhamento de cada viatura: Revista →
+Deslocamento → (Bloqueio) → Saturação e PE alternados → Encerramento. Regra: **duas viaturas nunca no mesmo PE ao
+mesmo tempo** (no patrulhamento pode). As viaturas vão em ondas: com N PEs param N juntas, e a onda seguinte para
+quando a anterior sai. Com 40/20 cabem 3 ondas (8 PEs = 24 viaturas). Se faltarem pontos, a tela mostra as opções
+(aumentar a saturação, manter e aceitar a coincidência, ou quantos PEs acrescentar).
+
+- **Bloqueio**: cada ponto recebe quantos CPPs o usuário escolher (em ordem); os que sobram patrulham nesse horário.
+- **PE O.Sv**: um ou mais, para todos ou alguns CPPs (ex.: `1-5, 8`), no mesmo local e horário (é ordem: não conta
+  como coincidência). Não desalinha as ondas dos outros CPPs.
+- **Prévia** de cada CPP antes de gerar. **Gerar** pede ao motor: ele cria a pasta `NOME - dd-mm-aaaa` dentro de
+  "Portal - Gerador de CPP" no Drive (`CONFIG_P3.PASTA_CPP`; se já existir, `(2)`), com um PDF por CPP e um com todos.
+- Os locais e horários ficam salvos por operação (**Usar dados salvos de uma operação**).
+
+Regra em `src/domain/cpp.ts` (testes em `tests/unit/cpp.test.ts`); motor em `apps-script/Cpp.gs`; banco em
+`config/geradorCpp`. Depois de atualizar, cole de novo o **Motor.gs e o Cpp.gs** no Apps Script (ou deixe o GitHub publicar).
+
 ## Acesso à Sala de Operações de cada Cia/FT
 
 O policial da Sala de Operações da Cia entra como os outros: **RE e a senha dele**. Quem libera é o Administrador:

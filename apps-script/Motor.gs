@@ -53,6 +53,8 @@ var CONFIG_P3 = {
   FAIXA_PRODUTIVIDADE: 'C50:E57', // 8 linhas: Flagrante de tráfico ... Veículos vistoriados
   PREFIXO_RELATORIO: '8BPMM-',
   // Operações → Documentos Mensais: cópia de cada mês (uma subpasta por mês)
+  // Operações → Gerador CPP: uma pasta por operação (nome e data) com os PDFs dos CPPs
+  PASTA_CPP: '1lB1fkpk61iA1DZP7PtYknvCkme7lVKVe',
   PASTA_DOCS_MENSAIS_ARQUIVO: '1mkm8R8dTpYF1jp1C2kStpONI1eN95EpN',
   // Aperfeiçoamento → ICC: modelo das planilhas (cada ICC nova é uma cópia zerada, na mesma pasta)
   PLANILHA_ICC_MODELO: '1G5kd6AldoiYL8kV-mckAUf67aIBGy9LdhKzLiLNPJxw',
@@ -89,7 +91,8 @@ var ARQUIVOS_DO_MOTOR = {
   BancoDados: 'processarBackupBanco_',
   Qap: 'processarQap_',
   Escolta: 'processarEscoltas_',
-  MapaForca: 'processarMapaForca_'
+  MapaForca: 'processarMapaForca_',
+  Cpp: 'processarCpp_'
 };
 
 /** Rode UMA vez pelo editor: liga o motor a cada 10 minutos. */
@@ -342,6 +345,7 @@ function rodarMotor_(esperaMs, opcoes) {
     }) || 0;
     etapa('Escoltas', processarEscoltas_);
     etapa('Mapa Força', processarMapaForca_);
+    etapa('Gerador CPP', processarCpp_);
     etapa('Planilhas de resultado', function () {
       processarPlanilhas_();
       gravarResultados_();
