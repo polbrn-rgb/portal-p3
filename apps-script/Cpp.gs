@@ -35,8 +35,8 @@ function htmlDosCpps(pedido, cpps) {
     '<td class="v">' + e(pedido.termino) + '</td><td class="rev">Revista: ' + e(pedido.revista) + '</td></tr>' +
     '<tr><td class="r">Qtd Horas</td><td class="v">' + e(pedido.horas) + '</td><td class="vazio" colspan="3"></td></tr></table>';
   var paginas = cpps.map(function (c, i) {
-    var linhas = (c.linhas || []).map(function (l) {
-      return '<tr><td class="ativ">' + e(l.atividade) + '</td><td>' + e(l.dur) + '</td><td>' + e(l.inicio) +
+    var linhas = (c.linhas || []).map(function (l, j) {
+      return '<tr' + (j % 2 ? '' : ' class="cinza"') + '><td class="ativ">' + e(l.atividade) + '</td><td>' + e(l.dur) + '</td><td>' + e(l.inicio) +
         '</td><td>' + e(l.fim) + '</td><td class="local">' + e(l.local) + '</td></tr>';
     }).join('');
     return '<div' + (i < cpps.length - 1 ? ' style="page-break-after:always"' : '') + '>' + topo +
@@ -53,7 +53,7 @@ function htmlDosCpps(pedido, cpps) {
     '.info .r{width:11%}.info .v{width:8%}.info .rev{width:62%}.info .vazio{border:0}' +
     '.cpp td{border:1px solid #000;padding:1px 4px;text-align:center;vertical-align:middle}' +
     '.cpp .titulo{background:#a6a6a6;font-weight:bold;font-size:14px}.cpp td.n{width:7.5%}' +
-    '.th td{background:#000;color:#fff;font-weight:bold}.ativ{font-weight:bold;width:12%}.local{background:#d9d9d9}' +
+    '.th td{background:#000;color:#fff;font-weight:bold}.ativ{font-weight:bold;width:12%}.cpp tr.cinza td{background:#d9d9d9}' +
     '</style></head><body>' + paginas + '</body></html>';
 }
 

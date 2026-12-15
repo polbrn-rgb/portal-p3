@@ -258,6 +258,8 @@ describe('Gerador CPP', () => {
     ]);
     expect(r.arquivos[0].html).toContain('>CPP 1</td>');
     expect(r.arquivos[0].html).toContain('data:image/jpeg;base64,');
+    // Linhas alternadas: 1ª, 3ª, 5ª… em cinza (como na planilha antiga).
+    expect(r.arquivos[0].html.match(/<tr class="cinza"><td class="ativ">(\w+)/g)?.slice(0, 2)).toEqual(['<tr class="cinza"><td class="ativ">Revista', '<tr class="cinza"><td class="ativ">PE']);
     expect(r.arquivos[0].html).toContain('RUA &lt;VILELA&gt;');
     expect(r.arquivos[0].html).toContain('CPC  -  CPA/M-11  -  8º BPM/M');
     expect(r.arquivos[3].html.match(/page-break-after/g)).toHaveLength(2);
