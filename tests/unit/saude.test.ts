@@ -49,6 +49,14 @@ describe('saúde do portal', () => {
     expect(nivelGeral(medidores(base(), agora + 28 * MIN))).toBe('critico');
   });
 
+  test('madrugada: gatilho a cada 1h30 não é motor parado', () => {
+    const tres = new Date(2026, 11, 15, 3, 0).getTime();
+    const b = base({ ultimaRodada: { em: new Date(tres - 80 * MIN).toISOString(), origem: 'gatilho', ms: 1000 } });
+    expect(por(b, tres).ultima).toMatchObject({ nivel: 'ok', detalhe: expect.stringContaining('1h30') });
+    expect(por(b, tres + 30 * MIN).ultima.nivel).toBe('atencao');
+    expect(por(b, tres + 50 * MIN).ultima.nivel).toBe('critico');
+  });
+
   test('dia novo sem rodada conta zero; dados que faltam aparecem sem nível', () => {
     expect(por(base({ dia: { dia: '2000-01-01', ms: 99 * MIN, rodadas: 1, portal: 0 } })).tempo).toMatchObject({ pct: 0, nivel: 'ok' });
     const vazio = por({});

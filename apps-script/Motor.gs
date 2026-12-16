@@ -13,7 +13,7 @@
  */
 
 /** Tem que ser igual ao VERSAO_LOGICA do Logica.gs (o diagnóstico confere: cole sempre os dois juntos). */
-var VERSAO_MOTOR = '2026-12-15';
+var VERSAO_MOTOR = '2026-12-16';
 var CONFIG_P3 = {
   PROJETO: 'portal-p3',
   AGENDA_CFP: '3be42784b6e4ea29cd4d52fab39246f1bc670a94b01486464a4e904a85945506@group.calendar.google.com',
@@ -265,6 +265,12 @@ function limparExcluidas() {
 
 /** Gatilho de reserva (a cada 10 min): se outra rodada estiver trabalhando, deixa para ela. */
 function processarPendentes() {
+  // Madrugada (0h às 7h): quase não há uso, então o gatilho só roda a cada 1h30 para poupar a cota diária.
+  // Quem salvar no portal nesse horário continua sendo atendido na hora (rodada pedida pelo portal).
+  if (new Date().getHours() < HORA_FIM_MADRUGADA) {
+    var ultima = Number(PropertiesService.getScriptProperties().getProperty('RODADA_INICIO')) || 0;
+    if (Date.now() - ultima < INTERVALO_MADRUGADA_MS) return;
+  }
   rodarMotor_(1000, { origem: 'gatilho' });
 }
 
@@ -295,6 +301,8 @@ function doGet(e) {
 
 // Agenda do CFP e aba Operações podem mudar fora do portal: o gatilho de 10 minutos só as relê a cada 2 rodadas
 // (19 min e não 20, porque o Google não dispara o gatilho no segundo exato).
+var HORA_FIM_MADRUGADA = 7;
+var INTERVALO_MADRUGADA_MS = 85 * 60 * 1000; // 1h30 com folga para o gatilho de 10 min não pular uma vez
 var INTERVALO_VARREDURA_MS = 19 * 60 * 1000;
 // Rodadas pedidas pelo portal por hora (proteção da cota do Google; acima disso fica só o gatilho de 10 minutos).
 var LIMITE_CUTUCADAS_HORA = 120;
