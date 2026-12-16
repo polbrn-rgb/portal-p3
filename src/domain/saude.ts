@@ -26,6 +26,9 @@ export const LIMITE_EMAILS_DIA = 100;
 /** O gatilho roda a cada 10 minutos: mais que isso sem rodada é sinal de motor parado. */
 const ATRASO_ATENCAO_MS = 15 * MIN;
 const ATRASO_CRITICO_MS = 30 * MIN;
+/** Madrugada (0h às 7h): o gatilho só roda a cada 1h30 (Motor.gs). */
+const HORA_FIM_MADRUGADA = 7;
+const INTERVALO_MADRUGADA_MS = 90 * MIN;
 
 /** Até 70% verde, até 90% amarelo, acima vermelho. */
 export function nivelPorPct(pct: number): Nivel {
@@ -63,12 +66,15 @@ export function medidores(s: SaudeMotor, agora = Date.now()): Medidor[] {
   const u = s.ultimaRodada;
   if (u?.em) {
     const atraso = Math.max(0, agora - Date.parse(u.em));
-    const nivel: Nivel = atraso > ATRASO_CRITICO_MS ? 'critico' : atraso > ATRASO_ATENCAO_MS ? 'atencao' : 'ok';
+    // De 0h às 7h o gatilho roda a cada 1h30: só é atraso depois disso.
+    const madrugada = new Date(agora - ATRASO_CRITICO_MS).getHours() < HORA_FIM_MADRUGADA;
+    const folga = madrugada ? INTERVALO_MADRUGADA_MS : 0;
+    const nivel: Nivel = atraso > ATRASO_CRITICO_MS + folga ? 'critico' : atraso > ATRASO_ATENCAO_MS + folga ? 'atencao' : 'ok';
     lista.push({
       id: 'ultima',
       rotulo: '🕒 Última rodada',
       valor: haQuanto(atraso),
-      detalhe: `${u.origem === 'portal' ? 'Pedida pelo portal' : 'Gatilho de 10 minutos'}. Normal: no máximo a cada 10 min.`,
+      detalhe: `${u.origem === 'portal' ? 'Pedida pelo portal' : 'Gatilho de 10 minutos'}. ${madrugada ? 'Madrugada (0h às 7h): normal a cada 1h30.' : 'Normal: no máximo a cada 10 min.'}`,
       pct: null,
       nivel,
     });
