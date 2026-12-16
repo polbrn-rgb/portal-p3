@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { demandaVazia, type Demanda } from '../../src/domain/demanda';
-import { montarEstatisticas } from '../../src/domain/estatisticas';
+import { filtrarPorCia, montarEstatisticas } from '../../src/domain/estatisticas';
 
 const HOJE = '2026-11-15'; // domingo
 let n = 0;
@@ -81,5 +81,24 @@ describe('painel guardado no aparelho: juntar o que mudou', () => {
     expect(Object.keys(r)).not.toContain('saida');
     expect(Object.keys(r)).not.toContain('observacao');
     expect(r).toMatchObject({ id: '7', numero: 7, dataEntrada: '2026-05-05' });
+  });
+});
+
+describe('estatístico por Cia', () => {
+  const lista = [
+    demanda({ dataEntrada: '2026-11-10', destinos: ['1cia', 'p1'] }),
+    demanda({ dataEntrada: '2026-11-10', destinos: ['TODAS'] }),
+    demanda({ dataEntrada: '2026-11-10', destinos: ['2cia', 'ft'] }),
+    demanda({ dataEntrada: '2026-11-10', destinos: ['p4'] }),
+    demanda({ dataEntrada: '2026-11-10', destinos: ['1cia'], status: 'excluido' }),
+  ];
+
+  test('filtra pela Cia, contando TODAS', () => {
+    expect(filtrarPorCia(lista, '1cia').map((d) => d.id)).toEqual([lista[0].id, lista[1].id, lista[4].id]);
+    expect(filtrarPorCia(lista, 'ft')).toHaveLength(2);
+  });
+
+  test('total por Cia na ordem oficial (a excluída não conta)', () => {
+    expect(montarEstatisticas(lista, HOJE).porCia.map((b) => b.valor)).toEqual([2, 2, 1, 1, 1, 1, 2]);
   });
 });

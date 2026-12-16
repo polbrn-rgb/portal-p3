@@ -1,4 +1,5 @@
 import type { Demanda } from './demanda';
+import { UNIDADES, unidadesParaEncaminhar, type UnidadeId } from './unidades';
 import { ROTULO_SITUACAO, situacaoDaDemanda, type Situacao } from './situacao';
 
 // Painel estatístico (o "Dashboard" do numerador antigo), calculado das demandas do ano.
@@ -61,6 +62,8 @@ export type Estatisticas = {
   porResponsavel: Barra[];
   porCategoria: Barra[];
   porTipoSaida: Barra[];
+  /** Demandas destinadas a cada Cia (TODAS conta para as 7), na ordem oficial. */
+  porCia: Barra[];
 };
 
 export const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -77,6 +80,20 @@ function contar(lista: readonly DemandaEstatistica[], campo: (d: DemandaEstatist
   return [...c.entries()]
     .map(([rotulo, valor]) => ({ rotulo, valor }))
     .sort((a, b) => b.valor - a.valor || a.rotulo.localeCompare(b.rotulo, 'pt-BR'));
+}
+
+/** As Cias que receberam a demanda (TODAS vale para as 7; destino desconhecido é ignorado). */
+function ciasDaDemanda(d: DemandaEstatistica): UnidadeId[] {
+  try {
+    return unidadesParaEncaminhar(d.destinos ?? []);
+  } catch {
+    return [];
+  }
+}
+
+/** Só as demandas destinadas à Cia (diretamente ou por TODAS). */
+export function filtrarPorCia(demandas: readonly DemandaEstatistica[], cia: UnidadeId): DemandaEstatistica[] {
+  return demandas.filter((d) => ciasDaDemanda(d).includes(cia));
 }
 
 export function montarEstatisticas(
@@ -111,5 +128,6 @@ export function montarEstatisticas(
     porResponsavel: contar(lista, (d) => d.responsavel),
     porCategoria: contar(lista, (d) => d.categoria),
     porTipoSaida: contar(lista, (d) => d.tipoSaida),
+    porCia: UNIDADES.map((u) => ({ rotulo: u.sigla, valor: filtrarPorCia(lista, u.id).length })),
   };
 }

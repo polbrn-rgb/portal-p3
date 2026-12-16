@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { demandasDoAno } from '../../data/estatisticas';
 import { hojeISO } from '../../domain/datas';
-import { montarEstatisticas, type DemandaEstatistica } from '../../domain/estatisticas';
+import { filtrarPorCia, montarEstatisticas, type DemandaEstatistica } from '../../domain/estatisticas';
 import { db } from '../../lib/firebase';
+import { UNIDADES, type UnidadeId } from '../../domain/unidades';
 import { Barras, Colunas } from '../Graficos';
 
 const PRIMEIRO_ANO = 2026;
@@ -12,6 +13,7 @@ export function PainelEstatistico() {
   const hoje = hojeISO();
   const anoAtual = Number(hoje.slice(0, 4));
   const [ano, setAno] = useState(anoAtual);
+  const [cia, setCia] = useState<UnidadeId | ''>('');
   const [recarregar, setRecarregar] = useState(0);
   const [estado, setEstado] = useState<{ carregando: boolean; erro: string; lista: DemandaEstatistica[] }>({ carregando: true, erro: '', lista: [] });
 
@@ -26,7 +28,7 @@ export function PainelEstatistico() {
     };
   }, [ano, recarregar]);
 
-  const est = useMemo(() => montarEstatisticas(estado.lista, hoje), [estado.lista, hoje]);
+  const est = useMemo(() => montarEstatisticas(cia ? filtrarPorCia(estado.lista, cia) : estado.lista, hoje), [estado.lista, cia, hoje]);
   const anos = Array.from({ length: Math.max(1, anoAtual - PRIMEIRO_ANO + 1) }, (_, i) => anoAtual - i);
 
   return (
@@ -44,6 +46,17 @@ export function PainelEstatistico() {
               ))}
             </select>
           </label>
+          <label className="campo campo-compacto">
+            Unidade
+            <select value={cia} onChange={(e) => setCia(e.target.value as UnidadeId | '')}>
+              <option value="">Batalhão todo</option>
+              {UNIDADES.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.sigla}
+                </option>
+              ))}
+            </select>
+          </label>
           <button className="botao secundario" type="button" disabled={estado.carregando} onClick={() => setRecarregar((n) => n + 1)}>
             Atualizar
           </button>
@@ -56,7 +69,7 @@ export function PainelEstatistico() {
         </p>
       )}
       {estado.carregando && <p className="carregando">Carregando…</p>}
-      {!estado.carregando && !estado.erro && est.total === 0 && <p className="vazio">Nenhuma demanda com entrada em {ano}.</p>}
+      {!estado.carregando && !estado.erro && est.total === 0 && <p className="vazio">Nenhuma demanda com entrada em {ano}{cia ? ` para a ${UNIDADES.find((u) => u.id === cia)?.sigla}` : ''}.</p>}
 
       {!estado.carregando && !estado.erro && est.total > 0 && (
         <>
@@ -86,6 +99,7 @@ export function PainelEstatistico() {
           </div>
 
           <div className="grade-estatistica">
+            {!cia && <Colunas titulo="Total por Cia" dados={est.porCia} />}
             <Barras titulo="Por status" dados={est.porStatus} />
             <Colunas titulo="Por mês de entrada" dados={est.porMes} destaque={ano === anoAtual ? Number(hoje.slice(5, 7)) - 1 : undefined} />
             <Barras titulo="Por responsável" dados={est.porResponsavel} />
