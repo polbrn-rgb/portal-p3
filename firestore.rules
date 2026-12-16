@@ -69,6 +69,11 @@ service cloud.firestore {
       }
     }
 
+    // Pastas que já existem no servidor local (publicadas pelo vigia, que usa a conta de serviço).
+    match /pastasServidor/{ano} {
+      allow read: if ehP3();
+    }
+
     match /encaminhamentos/{encaminhamentoId} {
       allow read: if ehP3() || ehDaMinhaUnidade(resource.data);
       // A observação da demanda é só da P/3: não pode ir para o encaminhamento da Cia.

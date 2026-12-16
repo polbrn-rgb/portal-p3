@@ -19,7 +19,8 @@
     "test:tudo": "npm run typecheck && npm test && npm run test:regras && npm run test:e2e",
     "usuarios": "tsx scripts/usuarios.ts",
     "deploy:regras": "firebase deploy --only firestore:rules,firestore:indexes --project portal-p3",
-    "contador": "tsx scripts/contador.ts"
+    "contador": "tsx scripts/contador.ts",
+    "pastas": "tsx scripts/pastas.ts"
   },
   "dependencies": {
     "firebase": "^12.0.0",

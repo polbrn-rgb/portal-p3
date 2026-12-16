@@ -34,6 +34,10 @@ export default async function globalSetup() {
     if (displayName) await auth.updateUser(uid, { displayName });
     await auth.setCustomUserClaims(uid, claims);
   }
+  // Pasta no servidor: lista que o vigia publicaria (ano atual).
+  await getFirestore(app)
+    .doc(`pastasServidor/${new Date().getFullYear()}`)
+    .set({ raizes: { 'OPERAÇÕES': ['IMPACTO FORÇA TOTAL', 'KAMPALA'], 'PEDIDOS DE POLICIAMENTO': ['CORRIDAS'] } });
   // Pré-preenchimento pela produção ligado desde sempre (o Administrador escolhe o mês; desligado é o padrão).
   await getFirestore(app).doc('config/producaoDocs').set({ inicio: '2000-01' });
   // Administrador → Saúde do portal: uma rodada do motor com uma etapa em erro e o Drive quase cheio.

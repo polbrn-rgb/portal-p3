@@ -4335,3 +4335,11 @@ li.agenda-linha {
 .nivel-atencao .saude-barra span { background: #e0a100; }
 .nivel-critico { border-color: #c62828; }
 .nivel-critico .saude-barra span { background: #c62828; }
+
+/* Pasta no servidor: caminho longo quebra em qualquer ponto (celular). */
+.caminho-pasta {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 0.85em;
+  margin: 0.25rem 0 0.5rem;
+}

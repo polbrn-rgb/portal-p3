@@ -1,4 +1,5 @@
 import type { Automacao } from './automacao';
+import type { PastaServidor } from './pastaServidor';
 import { ehDataISO } from './datas';
 import { conhecidos, listasPadrao, type Listas } from './listasConfig';
 import {
@@ -48,6 +49,8 @@ export type Demanda = DadosDemanda & {
   /** De 2027 em diante: nº do documento por tipo de saída (ex.: "OFÍCIO 8BPMM-001/03/27"). */
   numeroDocumento?: string;
   status: StatusDemanda;
+  /** Pasta no servidor local da P/3 (pedida no portal, criada pelo vigia). */
+  pastaServidor?: PastaServidor;
   /** Preenchido pelo Apps Script da P/3 (agenda, pasta CFP). */
   automacao?: Automacao;
   automacaoPendente?: boolean;
