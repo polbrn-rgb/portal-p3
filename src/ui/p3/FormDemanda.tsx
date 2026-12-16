@@ -35,6 +35,9 @@ import { useListas } from '../../lib/useListas';
 import { RespostasCias } from './RespostasCias';
 import { AgendaDaDemanda } from './Agenda';
 import { StatusAutomacao } from './StatusAutomacao';
+import { CampoPastaServidor, estadoPastaInicial, type EstadoPasta } from './PastaServidor';
+import { pedirPastaServidor } from '../../data/pastasServidor';
+import { temPastaServidor, validarPedido, type ErrosPasta } from '../../domain/pastaServidor';
 import { BaixarPdf } from '../BaixarPdf';
 import { ConteudoPendente } from './ListaPendentes';
 import { useMeuResponsavel } from '../../lib/quemSou';
@@ -239,6 +242,15 @@ function FormDemanda({ existente, pendente, aoProximoOficio }: { existente?: Dem
   const [escolta, setEscolta] = useState<DadosEscolta>(escoltaVazia);
   const [errosEscolta, setErrosEscolta] = useState<ErrosEscolta>({});
   const [oficioPdf, setOficioPdf] = useState<File | null>(null);
+  // Pasta no servidor local (Operações e Pedidos de Policiamento): pedida ao salvar.
+  const [pasta, setPasta] = useState<EstadoPasta>(() => {
+    const ps = existente?.pastaServidor;
+    const inicial = estadoPastaInicial(dados.categoria, dados.saida);
+    // Pedido com erro volta preenchido para tentar de novo.
+    return ps?.status === 'erro' ? { quer: true, pedido: ps, editouPasta: true, editouSubpasta: true } : inicial;
+  });
+  const [errosPasta, setErrosPasta] = useState<ErrosPasta>({});
+  const [pastasExistentes, setPastasExistentes] = useState<string[]>([]);
   // E-mail de escolta com mais de um ofício: qual deles vira esta demanda (começa pelo primeiro sem demanda).
   const oficios = pendente ? oficiosDaPendente(pendente) : [];
   const [oficio, setOficio] = useState<number | undefined>(() => oficios.find((o) => !o.usado)?.posicao);
@@ -269,8 +281,11 @@ function FormDemanda({ existente, pendente, aoProximoOficio }: { existente?: Dem
     const email = rascunho ? conferirRascunho(rascunho) : null;
     setErrosEmail(email?.erros ?? {});
     const emailComProblema = Boolean(email && (Object.keys(email.erros).length > 0 || email.anexos || email.geral));
+    const comPasta = pasta.quer && temPastaServidor(limpo.categoria) && existente?.pastaServidor?.status !== 'criada' && existente?.pastaServidor?.status !== 'pendente';
+    const pastaErros = comPasta ? validarPedido(pasta.pedido, pastasExistentes) : {};
+    setErrosPasta(pastaErros);
     if (comEscolta && !ciaEscolta) return setErroGeral('Aguarde: carregando o rodízio das escoltas…');
-    if (Object.keys(encontrados).length > 0 || Object.keys(escoltaErros).length > 0 || emailComProblema) {
+    if (Object.keys(encontrados).length > 0 || Object.keys(escoltaErros).length > 0 || Object.keys(pastaErros).length > 0 || emailComProblema) {
       setErroGeral(email?.geral && Object.keys(encontrados).length === 0 ? email.geral : 'Confira os campos destacados.');
       return;
     }
@@ -284,6 +299,7 @@ function FormDemanda({ existente, pendente, aoProximoOficio }: { existente?: Dem
       if (existente) {
         const campos = await atualizarDemanda(db, existente.id, original, limpo);
         if (edicaoPrecisaAutomacao(campos)) cutucarMotor();
+        if (comPasta) await pedirPastaServidor(db, existente.id, pasta.pedido);
         if (rascunho) {
           // A demanda já foi salva: se o e-mail falhar, fica na tela para tentar de novo (sem salvar de novo).
           setOriginal(limpo);
@@ -298,10 +314,18 @@ function FormDemanda({ existente, pendente, aoProximoOficio }: { existente?: Dem
         const gerado = await criarDemandaNumerada(db, limpo, pendente?.id, comEscolta ? montarEscolta(escolta, ultimaCia) : undefined, comEscolta ? oficio : undefined);
         if (precisaAutomacao(limpo) || comEscolta) cutucarMotor();
         let aviso: string | undefined;
+        if (comPasta) {
+          try {
+            await pedirPastaServidor(db, String(gerado.numero), pasta.pedido);
+          } catch {
+            aviso = 'A pasta no servidor não foi pedida (confira a internet). Abra a demanda na lista e salve de novo.';
+          }
+        }
         if (rascunho) {
-          aviso = (await colocarEmailNaFila(rascunho, { ...limpo, ...gerado }))
+          const avisoEmail = (await colocarEmailNaFila(rascunho, { ...limpo, ...gerado }))
             ? '✉️ E-mail na fila: sai pelo Gmail da P/3 em até 10 minutos.'
             : 'O e-mail não entrou na fila (confira a internet). Abra a demanda na lista e envie de novo.';
+          aviso = aviso ? `${avisoEmail} ${aviso}` : avisoEmail;
         }
         setRegistrada({ ...gerado, aviso });
         setSalvando(false);
@@ -574,6 +598,18 @@ function FormDemanda({ existente, pendente, aoProximoOficio }: { existente?: Dem
           aoEscolherPdf={setOficioPdf}
         />
       )}
+
+      <CampoPastaServidor
+        categoria={dados.categoria}
+        saida={dados.saida}
+        dataEntrada={dados.dataEntrada}
+        demandaId={existente?.id}
+        numero={existente?.numero}
+        valor={pasta}
+        aoMudar={setPasta}
+        erros={errosPasta}
+        aoCarregarExistentes={setPastasExistentes}
+      />
 
       <EmailDemanda
         escolta={comEscolta && ciaEscolta ? { cia: ciaEscolta, oficio: escolta.oficio, pdf: oficioPdf } : undefined}

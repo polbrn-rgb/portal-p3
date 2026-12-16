@@ -22,6 +22,7 @@ O `npm install` cria o `package-lock.json`. Ele deve ir para o GitHub junto com 
 |---|---|
 | `npm run dev` | Abre o portal em http://localhost:5173 ligado ao Firebase real |
 | `npm run emuladores` + `npm run dev:emulador` | Portal ligado aos emuladores (dados de teste, nada vai para o banco real) |
+| `npm run pastas` | Vigia que cria as pastas das demandas no servidor local (veja "Pasta no servidor") |
 | `npm test` | Testes de regra de negócio |
 | `npm run test:regras` | Testes das regras de segurança, no emulador |
 | `npm run test:e2e` | Testes de ponta a ponta em tela de celular e de computador |
@@ -198,6 +199,32 @@ deixam essa conta **mudar contador** (a P/3 só avança de 1 em 1 ao cadastrar) 
   (limite de 120), e-mails que ainda dá para enviar no dia, espaço do Drive (lido 1 vez por hora) e erros da última
   rodada. Verde até 70%, amarelo até 90%, vermelho acima. O motor grava `saude/motor` no fim de cada rodada (1 gravação;
   só o Administrador lê). Depois de atualizar, cole de novo o **Motor.gs e o Logica.gs** no Apps Script.
+
+## Pasta no servidor (C:\ServidorP3)
+
+Em **Operações Policiais** e **Pedidos de Policiamento**, o formulário da demanda tem **"Criar pasta no servidor"** (opcional).
+O portal só grava o pedido; quem cria a pasta é o **vigia**, um programa aberto no computador do servidor. Nada vai para a nuvem.
+
+| Escolha | Caminho criado |
+|---|---|
+| Pasta nova (Operações / Pedidos) | `{ano}\{OPERAÇÕES ou PEDIDOS DE POLICIAMENTO}\{NOME}\{mês}\{nº} - {subpasta}` |
+| Pasta que já existe (lista vinda do servidor) | igual, usando a pasta escolhida |
+| Só no mês (Pedidos) | `{ano}\PEDIDOS DE POLICIAMENTO\{mês}\{nº} - {subpasta}` |
+
+- Ano e mês saem da **data de entrada**: na virada do ano a pasta `2027` é criada sozinha.
+- A pasta do mês que já existe é reaproveitada pelo número (`1-JANEIRO`, `10 - OUTUBRO`, `11- NOVEMBRO`…); se não existir, é criada como `12 - DEZEMBRO`.
+- Os nomes vêm sugeridos do campo "Demanda" e podem ser editados. O nº entra sozinho na frente da subpasta.
+- O vigia **só cria**: nunca apaga, move ou renomeia.
+
+**Instalar no computador do servidor (uma vez só):** Node.js 22, a pasta do projeto com `npm install` e o `chave-servico.json` (o mesmo do `npm run usuarios`; não vai para o GitHub). Depois:
+
+```bash
+npm run pastas
+```
+
+Deixe a janela aberta. Para outra pasta base: `npm run pastas -- "D:\Outra pasta"`.
+Para abrir junto com o Windows: Agendador de Tarefas → Criar tarefa → "Ao fazer logon" → programa `cmd`, argumentos `/k cd /d C:\caminho\do\portal-p3 && npm run pastas`.
+Com o vigia fechado, os pedidos ficam "aguardando" e são criados quando ele abrir. A cada minuto ele manda ao portal a lista das pastas que já existem.
 
 ## Agenda e pasta CFP (Apps Script)
 
