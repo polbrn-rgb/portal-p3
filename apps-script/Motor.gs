@@ -353,6 +353,7 @@ function rodarMotor_(esperaMs, opcoes) {
       }
       return n;
     }) || 0;
+    etapa('Mudanças na agenda do CFP', processarEdicoesCfp_);
     etapa('Escoltas', processarEscoltas_);
     etapa('Mapa Força', processarMapaForca_);
     etapa('Gerador CPP', processarCpp_);

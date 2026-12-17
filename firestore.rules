@@ -936,6 +936,22 @@ service cloud.firestore {
       allow read: if ehP3() || ehPerfil('cfp');
     }
 
+    // Mudança num evento da agenda do CFP pedida pela P/3 (id = evento); o motor aplica no Google e apaga.
+    function edicaoCfpValida() {
+      let r = request.resource.data;
+      return r.keys().hasOnly(['eventoId', 'excluir', 'titulo', 'inicio', 'fim', 'status', 'pedidoPor', 'pedidoEm'])
+        && r.eventoId is string && r.eventoId.size() > 0 && r.eventoId.size() <= 300
+        && r.excluir is bool && r.status == 'pedido'
+        && r.titulo is string && r.titulo.size() <= 200
+        && r.inicio is string && r.fim is string
+        && (r.excluir || (r.titulo.size() > 0
+          && r.inicio.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && r.fim.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && r.fim >= r.inicio));
+    }
+    match /edicoesAgendaCfp/{id} {
+      allow read: if ehP3();
+      allow create, update: if ehP3() && edicaoCfpValida();
+    }
+
     // Planilhas Compartilhadas: nome + link de uma planilha do Google (o link não aparece na tela). Dono: 'p3' ou a Cia.
     // destinos: Cias/FT ('1cia'...'ft'), Sala do batalhão ('sala') e Salas das Cias ('sala-1cia'...'sala-ft').
     // A P/3 compartilha com quem quiser; a Cia só põe ou tira a Sala dela, nas dela e nas que a P/3 mandou para ela.

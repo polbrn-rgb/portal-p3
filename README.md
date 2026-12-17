@@ -325,7 +325,9 @@ histórico das demandas.
   **Integração com o Numerador** (só leitura, muda-se pela demanda): **Prazo CPA**, **Prazo Cia** e **Início/Término
   Btl** das demandas aparecem sozinhos, com link para abrir a demanda (concluída aparece riscada; excluída some). Na
   tela da demanda, o quadro **📅 Agenda** mostra os eventos ligados a ela e **+ Agendar evento** abre a agenda com o
-  evento já ligado. A camada **Agenda do CFP** (desligada no início) mostra a cópia da agenda do CFP. Os botões
+  evento já ligado. A camada **Agenda do CFP** (desligada no início) mostra a cópia da agenda do CFP; clicando no
+  evento, **✏️ Editar** (título e datas) e **🗑️ Excluir** mandam a mudança para a agenda do Google (o motor aplica em
+  até 10 min; enquanto isso aparece ⏳; pedidos em `edicoesAgendaCfp`). Os botões
   **Mostrar** ligam/desligam cada camada. A agenda do Google (prazos e CFP, pelo motor) continua funcionando igual.
 - **CFP**: as mesmas missões que o CFP vê na página dele (da agenda do CFP) e o botão **Recado para o CFP**: o texto
   aparece no alto da página do CFP como **Recado do Cmt do P3** (ficam os 10 mais novos; a P/3 pode apagar).

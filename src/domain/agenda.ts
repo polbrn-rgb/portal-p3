@@ -357,6 +357,10 @@ export type ItemAgenda = {
   demandaId?: string;
   demandaNumero?: string;
   pastaUrl?: string;
+  /** Evento da agenda do CFP (editável: o motor leva a mudança para a agenda do Google). */
+  missao?: MissaoCfp;
+  /** Alteração do evento do CFP esperando o motor (ou que deu erro). */
+  pedidoCfp?: PedidoCfp;
   /** Prazo da P/3 (agenda das Cias): tela onde a Cia resolve. */
   href?: string;
   rotuloLink?: string;
@@ -421,8 +425,34 @@ export function itensDasDemandas(demandas: Demanda[], de: string, ate: string): 
   return itens;
 }
 
-export function itensDoCfp(missoes: MissaoCfp[], de: string, ate: string): ItemAgenda[] {
-  return missoes
+/** Mudança num evento da agenda do CFP pedida pelo portal; o motor aplica no Google e apaga o pedido. */
+export type DadosEdicaoCfp = { titulo: string; inicio: string; fim: string };
+export type PedidoCfp = DadosEdicaoCfp & { id: string; eventoId: string; excluir: boolean; status: 'pedido' | 'erro'; erro?: string };
+
+export function validarEdicaoCfp(d: DadosEdicaoCfp): Partial<Record<keyof DadosEdicaoCfp, string>> {
+  const erros: Partial<Record<keyof DadosEdicaoCfp, string>> = {};
+  const titulo = d.titulo.trim();
+  if (!titulo) erros.titulo = 'Informe o título.';
+  else if (titulo.length > LIMITE_TITULO) erros.titulo = `O título pode ter até ${LIMITE_TITULO} caracteres.`;
+  if (!ehDataISO(d.inicio)) erros.inicio = 'Informe a data.';
+  if (!ehDataISO(d.fim)) erros.fim = 'Data inválida.';
+  else if (!erros.inicio && d.fim < d.inicio) erros.fim = 'O fim não pode ser antes do início.';
+  return erros;
+}
+
+/** Já mostra a mudança pedida (o motor leva até 10 min); evento com exclusão pedida some. */
+function comPedidos(missoes: MissaoCfp[], pedidos: PedidoCfp[]): (MissaoCfp & { pedido?: PedidoCfp })[] {
+  const porEvento = new Map(pedidos.map((p) => [p.eventoId, p]));
+  return missoes.flatMap((m) => {
+    const p = porEvento.get(m.id);
+    if (!p || p.status === 'erro') return [{ ...m, pedido: p }];
+    if (p.excluir) return [];
+    return [{ ...m, titulo: p.titulo, inicio: p.inicio, fim: p.fim, pedido: p }];
+  });
+}
+
+export function itensDoCfp(missoesOriginais: MissaoCfp[], de: string, ate: string, pedidos: PedidoCfp[] = []): ItemAgenda[] {
+  return comPedidos(missoesOriginais, pedidos)
     .filter((m) => ehDataISO(m.inicio) && (m.fim || m.inicio) >= de && m.inicio <= ate)
     .map((m) => ({
       chave: `cfp-${m.id}`,
@@ -436,6 +466,8 @@ export function itensDoCfp(missoes: MissaoCfp[], de: string, ate: string): ItemA
       cor: 'verde' as const,
       pastaUrl: m.pastaUrl || undefined,
       demandaNumero: m.numero ? `Nº ${m.numero}` : undefined,
+      missao: { id: m.id, titulo: m.titulo, inicio: m.inicio, fim: m.fim, pastaUrl: m.pastaUrl, numero: m.numero },
+      pedidoCfp: m.pedido,
     }));
 }
 

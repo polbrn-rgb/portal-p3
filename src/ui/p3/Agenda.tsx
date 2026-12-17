@@ -10,7 +10,7 @@ import {
   observarDemandasDoPeriodo,
 } from '../../data/agenda';
 import { obterDemanda } from '../../data/demandas';
-import { observarAgendaCfp, type AgendaCfp } from '../../data/missoes';
+import { observarAgendaCfp, observarEdicoesCfp, pedirEdicaoCfp, type AgendaCfp, type MissaoCfp } from '../../data/missoes';
 import {
   andar,
   CAMADAS,
@@ -37,6 +37,9 @@ import {
   REPETICOES,
   tituloDoPeriodo,
   validarCompromisso,
+  validarEdicaoCfp,
+  type DadosEdicaoCfp,
+  type PedidoCfp,
   VISOES,
   type Camada,
   type Compromisso,
@@ -122,6 +125,16 @@ export function Agenda({ rota, dono = 'p3', prazos = [] }: { rota: string; dono?
     [comCfp],
     'Não foi possível carregar a agenda do CFP.',
   );
+  const pedidosCfp = useAoVivo<PedidoCfp[]>(
+    (ok, erro) => {
+      if (comCfp) return observarEdicoesCfp(db, ok, erro);
+      ok([]);
+      return () => undefined;
+    },
+    [comCfp],
+    'Não foi possível carregar as mudanças da agenda do CFP.',
+  );
+  const [editarCfp, setEditarCfp] = useState<MissaoCfp | null>(null);
 
   // Vindo da tela da demanda ("📅 Agendar"): abre o evento novo já ligado a ela.
   const daDemanda = ehP3 ? /^#\/agenda\/demanda\/([\w-]+)$/.exec(rota)?.[1] : undefined;
@@ -145,11 +158,11 @@ export function Agenda({ rota, dono = 'p3', prazos = [] }: { rota: string; dono?
     const todos = [
       ...itensDosCompromissos(comp.valor ?? [], de, ate),
       ...itensDasDemandas(dem.valor ?? [], de, ate),
-      ...itensDoCfp(cfp.valor?.eventos ?? [], de, ate),
+      ...itensDoCfp(cfp.valor?.eventos ?? [], de, ate, pedidosCfp.valor ?? []),
       ...(ehP3 ? [] : itensDosPrazos(prazos, de, ate)),
     ];
     return todos.filter((i) => camadas.includes(i.camada));
-  }, [comp.valor, dem.valor, cfp.valor, prazos, ehP3, camadas, de, ate]);
+  }, [comp.valor, dem.valor, cfp.valor, pedidosCfp.valor, prazos, ehP3, camadas, de, ate]);
 
   const trocarVisao = (v: Visao) => {
     setVisao(v);
@@ -249,8 +262,13 @@ export function Agenda({ rota, dono = 'p3', prazos = [] }: { rota: string; dono?
             setAberto(null);
             setForm({ inicial: c, existente: c });
           }}
+          aoEditarCfp={(m) => {
+            setAberto(null);
+            setEditarCfp(m);
+          }}
         />
       )}
+      {editarCfp && <FormCfp missao={editarCfp} aoFechar={() => setEditarCfp(null)} />}
       {form && <FormCompromisso key={form.existente?.id ?? 'novo'} {...form} dono={dono} aoFechar={fecharForm} />}
     </section>
   );
@@ -516,11 +534,13 @@ function DetalheItem({
   dono,
   aoFechar,
   aoEditar,
+  aoEditarCfp,
 }: {
   item: ItemAgenda;
   dono: DonoAgenda;
   aoFechar: () => void;
   aoEditar: (c: Compromisso) => void;
+  aoEditarCfp: (m: MissaoCfp) => void;
 }) {
   const ehP3 = dono === 'p3';
   const [confirmar, setConfirmar] = useState(false);
@@ -529,13 +549,18 @@ function DetalheItem({
   useEsc(aoFechar, ocupado);
   const c = i.compromisso;
   const repete = c && c.repeticao !== 'nao';
+  // Evento da agenda do CFP: a P/3 muda por aqui e o motor leva para a agenda do Google.
+  const m = ehP3 ? i.missao : undefined;
+  const editavel = !!c || !!m;
 
   const apagar = async (soEste: boolean) => {
-    if (!c) return;
+    if (!c && !m) return;
     setOcupado(true);
     setFalha('');
     try {
-      if (soEste && i.ocorrencia) await excluirOcorrencia(db, c.id, i.ocorrencia, quemSou() ?? autorPadrao(dono), dono);
+      if (m) await pedirEdicaoCfp(db, m.id, 'excluir', quemSou() ?? autorPadrao(dono));
+      else if (!c) return;
+      else if (soEste && i.ocorrencia) await excluirOcorrencia(db, c.id, i.ocorrencia, quemSou() ?? autorPadrao(dono), dono);
       else await excluirCompromisso(db, c.id, dono);
       aoFechar();
     } catch {
@@ -576,11 +601,13 @@ function DetalheItem({
           </a>
         )}
         {c && <p className="agenda-detalhe-quem">Lançado por {c.criadoPor}{c.atualizadoPor ? ` · alterado por ${c.atualizadoPor}` : ''}</p>}
+        {m && i.pedidoCfp?.status === 'pedido' && <p className="agenda-detalhe-quem">⏳ Mudança enviada: a agenda do Google é atualizada em até 10 minutos.</p>}
+        {m && i.pedidoCfp?.status === 'erro' && <Mensagem tipo="erro">{`A última mudança não foi feita na agenda do Google: ${i.pedidoCfp.erro || 'erro no motor'}.`}</Mensagem>}
         {!c && i.camada === 'prazoP3' && <p className="agenda-detalhe-quem">Prazo definido pela P/3: não dá para mudar aqui.</p>}
         {!c && i.camada !== 'cfp' && i.camada !== 'prazoP3' && <p className="agenda-detalhe-quem">Vem do Numerador: para mudar a data, edite a demanda.</p>}
         <Mensagem tipo="erro">{falha}</Mensagem>
 
-        {confirmar && c ? (
+        {confirmar && editavel ? (
           <div className="confirmar-linha" role="alertdialog" aria-label="Confirmar exclusão do evento">
             <p>{repete ? 'Excluir só este dia ou a série inteira?' : 'Excluir este evento da agenda?'}</p>
             <div className="acoes-linha">
@@ -602,12 +629,12 @@ function DetalheItem({
             <button className="botao secundario" type="button" autoFocus onClick={aoFechar}>
               Fechar
             </button>
-            {c && (
+            {editavel && (
               <>
                 <button className="botao secundario" type="button" onClick={() => setConfirmar(true)}>
                   🗑️ Excluir
                 </button>
-                <button className="botao" type="button" onClick={() => aoEditar(c)}>
+                <button className="botao" type="button" onClick={() => (c ? aoEditar(c) : m && aoEditarCfp(m))}>
                   ✏️ Editar
                 </button>
               </>
@@ -620,6 +647,60 @@ function DetalheItem({
 }
 
 // ---------- Criar / editar ----------
+
+/** Evento da agenda do CFP: título e datas (o motor muda o evento na agenda do Google). */
+function FormCfp({ missao, aoFechar }: { missao: MissaoCfp; aoFechar: () => void }) {
+  const [d, setD] = useState<DadosEdicaoCfp>({ titulo: missao.titulo, inicio: missao.inicio, fim: missao.fim || missao.inicio });
+  const [erros, setErros] = useState<Partial<Record<keyof DadosEdicaoCfp, string>>>({});
+  const [ocupado, setOcupado] = useState(false);
+  const [falha, setFalha] = useState('');
+  useEsc(aoFechar, ocupado);
+
+  const salvar = async (e: FormEvent) => {
+    e.preventDefault();
+    const encontrados = validarEdicaoCfp(d);
+    setErros(encontrados);
+    if (Object.keys(encontrados).length) return;
+    setFalha('');
+    setOcupado(true);
+    try {
+      await pedirEdicaoCfp(db, missao.id, d, quemSou() ?? 'P/3');
+      aoFechar();
+    } catch {
+      setFalha('Não foi possível salvar. Tente de novo.');
+      setOcupado(false);
+    }
+  };
+
+  return (
+    <div className="fundo-dialogo" onClick={() => !ocupado && aoFechar()}>
+      <form className="dialogo agenda-form" role="dialog" aria-modal="true" aria-labelledby="titulo-form-cfp" onClick={(e) => e.stopPropagation()} onSubmit={salvar} noValidate>
+        <h3 id="titulo-form-cfp">Editar evento do CFP</h3>
+        <p>A mudança vai para a agenda do CFP no Google em até 10 minutos.</p>
+        <Campo rotulo="Título" obrigatorio erro={erros.titulo}>
+          <input value={d.titulo} maxLength={200} autoFocus onChange={(e) => setD((x) => ({ ...x, titulo: e.target.value }))} />
+        </Campo>
+        <div className="grade agenda-grade-2">
+          <Campo rotulo="Início" obrigatorio erro={erros.inicio}>
+            <input type="date" value={d.inicio} onChange={(e) => setD((x) => ({ ...x, inicio: e.target.value, fim: x.fim < e.target.value ? e.target.value : x.fim }))} />
+          </Campo>
+          <Campo rotulo="Fim" erro={erros.fim}>
+            <input type="date" value={d.fim} min={d.inicio} onChange={(e) => setD((x) => ({ ...x, fim: e.target.value }))} />
+          </Campo>
+        </div>
+        <Mensagem tipo="erro">{falha}</Mensagem>
+        <div className="acoes-linha">
+          <button className="botao secundario" type="button" disabled={ocupado} onClick={aoFechar}>
+            Cancelar
+          </button>
+          <button className="botao" type="submit" disabled={ocupado}>
+            {ocupado ? 'Salvando…' : 'Salvar'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
 
 /** Quem lançou, quando a conta não tem login individual. */
 function autorPadrao(dono: DonoAgenda): string {

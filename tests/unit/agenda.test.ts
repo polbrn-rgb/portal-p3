@@ -7,6 +7,7 @@ import {
   gradeDoMes,
   itensDasDemandas,
   itensDoCfp,
+  validarEdicaoCfp,
   itensDoDia,
   itensDosCompromissos,
   itensDosPrazos,
@@ -191,6 +192,22 @@ describe('integração com o Numerador', () => {
     );
     expect(itens).toHaveLength(1);
     expect(itens[0]).toMatchObject({ camada: 'cfp', titulo: 'CFP · Operação Natal', pastaUrl: 'https://drive/x', demandaNumero: 'Nº 2100' });
+  });
+
+  test('agenda do CFP: mudança pedida já aparece; exclusão some; erro mantém o original', () => {
+    const m = (id: string) => ({ id, titulo: 'Op ' + id, inicio: '2026-11-16', fim: '2026-11-16', pastaUrl: '', numero: 0 });
+    const ped = (eventoId: string, extra: object) => ({ id: eventoId, eventoId, excluir: false, titulo: 'Nova', inicio: '2026-11-18', fim: '2026-11-19', status: 'pedido' as const, ...extra });
+    const itens = itensDoCfp([m('a'), m('b'), m('c')], '2026-11-15', '2026-11-21', [ped('a', {}), ped('b', { excluir: true }), ped('c', { status: 'erro', erro: 'x' })]);
+    expect(itens.map((i) => [i.titulo, i.inicio, i.fim, i.pedidoCfp?.status])).toEqual([
+      ['CFP · Nova', '2026-11-18', '2026-11-19', 'pedido'],
+      ['CFP · Op c', '2026-11-16', '2026-11-16', 'erro'],
+    ]);
+    expect(itens[0].missao).toMatchObject({ id: 'a', titulo: 'Nova' });
+  });
+
+  test('validarEdicaoCfp', () => {
+    expect(validarEdicaoCfp({ titulo: ' ', inicio: '2026-11-18', fim: '2026-11-17' })).toEqual({ titulo: 'Informe o título.', fim: 'O fim não pode ser antes do início.' });
+    expect(validarEdicaoCfp({ titulo: 'Ok', inicio: '2026-11-18', fim: '2026-11-18' })).toEqual({});
   });
 });
 

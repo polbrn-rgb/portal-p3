@@ -109,3 +109,41 @@ test('Agenda e Numerador: o prazo da demanda aparece na agenda e a demanda agend
   await page.getByRole('dialog', { name: assunto }).getByRole('link', { name: /Abrir demanda/ }).click();
   await expect(page.locator('.agenda-da-demanda')).toContainText(assunto);
 });
+
+test('Agenda: evento da agenda do CFP pode ser editado e excluído (o motor leva para o Google)', async ({ page }, info) => {
+  const { getApps, initializeApp } = await import('firebase-admin/app');
+  const { FieldValue, getFirestore } = await import('firebase-admin/firestore');
+  const admin = getFirestore(getApps()[0] ?? initializeApp({ projectId: 'demo-portal-p3' }));
+  const titulo = `Missão editável ${info.project.name} ${Date.now()}`;
+  const id = `ev-${titulo.replace(/\W/g, '')}@google.com`;
+  await admin.doc('agendaCfp/eventos').set(
+    { eventos: FieldValue.arrayUnion({ id, titulo, inicio: hoje(), fim: hoje(), pastaUrl: 'https://drive.google.com/p', numero: 0 }), conferidoEm: new Date().toISOString() },
+    { merge: true },
+  );
+  await entrar(page, 'p3', SENHA_TESTE);
+  await irPara(page, 'Agenda');
+  await page.getByRole('tab', { name: 'Dia' }).click();
+  const cfp = page.getByRole('checkbox', { name: 'Agenda do CFP' });
+  if (!(await cfp.isChecked())) await cfp.check();
+
+  await evento(page, titulo).click();
+  const detalhe = page.getByRole('dialog', { name: `CFP · ${titulo}` });
+  await expect(detalhe.getByRole('link', { name: /Pasta do CFP/ })).toBeVisible();
+  await detalhe.getByRole('button', { name: '✏️ Editar' }).click();
+  const form = page.getByRole('dialog', { name: 'Editar evento do CFP' });
+  await form.getByLabel(/^Título/).fill(`${titulo} (mudou)`);
+  await form.getByRole('button', { name: 'Salvar' }).click();
+  await expect(form).toHaveCount(0);
+  expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
+
+  // Já aparece com a mudança, esperando o motor.
+  await evento(page, `${titulo} \\(mudou\\)`).click();
+  const aberto = page.getByRole('dialog', { name: `CFP · ${titulo} (mudou)` });
+  await expect(aberto).toContainText('⏳ Mudança enviada');
+  await aberto.getByRole('button', { name: '🗑️ Excluir' }).click();
+  await aberto.getByRole('button', { name: '🗑️ Sim, excluir' }).click();
+  await expect(aberto).toHaveCount(0);
+  await expect(evento(page, titulo)).toHaveCount(0);
+  const pedido = (await admin.doc(`edicoesAgendaCfp/${id.replace(/[^A-Za-z0-9_-]/g, '_')}`).get()).data();
+  expect(pedido).toMatchObject({ eventoId: id, excluir: true, status: 'pedido' });
+});

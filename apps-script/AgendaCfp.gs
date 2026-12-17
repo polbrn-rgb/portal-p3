@@ -44,6 +44,49 @@ function sincronizarAgendaCfp_(forcar) {
   return eventos.length;
 }
 
+/**
+ * Mudanças pedidas pela P/3 na Agenda do portal (edicoesAgendaCfp): muda título/datas ou apaga o evento na agenda do
+ * CFP, apaga o pedido e relê a agenda. Erro fica no pedido (o portal mostra). Devolve quantos foram feitos.
+ */
+function processarEdicoesCfp_() {
+  var pedidos = consultar_('edicoesAgendaCfp', 'status', 'pedido', 20);
+  if (!pedidos.length) return 0;
+  var cal = agenda_('cfp');
+  pedidos.forEach(function (p) {
+    var caminho = 'edicoesAgendaCfp/' + p.id;
+    try {
+      var d = p.dados;
+      var ev = cal.getEventById(d.eventoId);
+      if (!ev) throw new Error('evento não encontrado na agenda do CFP (pode ter sido apagado lá)');
+      if (d.excluir) {
+        ev.deleteEvent();
+      } else {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(d.inicio || '') || !/^\d{4}-\d{2}-\d{2}$/.test(d.fim || '') || d.fim < d.inicio) throw new Error('datas inválidas');
+        if (d.titulo && d.titulo !== ev.getTitle()) ev.setTitle(d.titulo);
+        if (ev.isAllDayEvent()) {
+          ev.setAllDayDates(dataLocal(d.inicio), diaSeguinte(d.fim));
+        } else {
+          // Evento com hora: mantém os horários e muda só os dias.
+          var ini = ev.getStartTime();
+          var fim = ev.getEndTime();
+          var novoIni = dataLocal(d.inicio);
+          novoIni.setHours(ini.getHours(), ini.getMinutes(), 0, 0);
+          var novoFim = dataLocal(d.fim);
+          novoFim.setHours(fim.getHours(), fim.getMinutes(), 0, 0);
+          if (novoFim <= novoIni) novoFim = new Date(novoIni.getTime() + (fim.getTime() - ini.getTime()));
+          ev.setTime(novoIni, novoFim);
+        }
+      }
+      var r = firestore_('delete', caminhoDocs_() + '/' + caminho);
+      if (r.status !== 200) throw new Error('Firestore ' + r.status);
+    } catch (e) {
+      gravarCampos_(caminho, { status: 'erro', erro: e.message });
+    }
+  });
+  sincronizarAgendaCfp_(true);
+  return pedidos.length;
+}
+
 /** Rode pelo editor (o instalarAutomacao já roda): copia a agenda do CFP para o portal agora. */
 function sincronizarAgendaCfp() {
   Logger.log('Agenda do CFP: ' + sincronizarAgendaCfp_(true) + ' evento(s) levados para o portal.');

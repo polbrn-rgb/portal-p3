@@ -106,6 +106,10 @@ das demandas. A cada rodada (a cada 10 minutos, ou na hora pelo botão **Atualiz
 de 60 dias atrás até 1 ano à frente (`AGENDA_CFP_DIAS_ANTES` / `AGENDA_CFP_DIAS_DEPOIS`) e grava no portal.
 
 - Evento criado, mudado de data ou apagado **direto na agenda** aparece igual no portal.
+- Na **Agenda** do portal a P/3 pode **editar** (título e datas) ou **excluir** um evento do CFP: o portal grava o
+  pedido em `edicoesAgendaCfp`, o motor muda o evento na agenda do Google, apaga o pedido e relê a agenda
+  (`processarEdicoesCfp_`). Evento com hora mantém os horários. Depois de atualizar: cole o **AgendaCfp.gs** e o
+  **Motor.gs**, faça a **Nova versão** e rode `npm run deploy:regras`.
 - O botão **📂 Abrir pasta CFP** usa o primeiro link de pasta do Drive que estiver na descrição do evento.
 - O **Nº** da demanda aparece quando a descrição tem `Nº 1234` (o motor já escreve isso nos eventos novos).
 - Só grava no banco quando a agenda mudou (ou a cada meia hora), para não gastar o plano gratuito.

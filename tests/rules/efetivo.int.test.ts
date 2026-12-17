@@ -4,6 +4,7 @@ import { doc, getDoc, getDocs, collection, setDoc, updateDoc, type Firestore } f
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { criarDemanda, obterDemanda } from '../../src/data/demandas';
 import { buscarPolicial, enviarSolicitacao, responderSolicitacao } from '../../src/data/efetivo';
+import { pedirEdicaoCfp } from '../../src/data/missoes';
 import { pedirPlanilha } from '../../src/data/operacoes';
 import { salvarResultado } from '../../src/data/resultados';
 import { demandaVazia, type DadosDemanda } from '../../src/domain/demanda';
@@ -139,6 +140,18 @@ describe('Resultados da Sala de Operações', () => {
 });
 
 describe('Agenda do CFP e banco de efetivo', () => {
+  test('só a P/3 pede mudança num evento do CFP, e com dados válidos', async () => {
+    await assertSucceeds(pedirEdicaoCfp(p3, 'abc@google.com', { titulo: 'Op', inicio: '2026-11-18', fim: '2026-11-19' }, 'P/3'));
+    await assertSucceeds(pedirEdicaoCfp(p3, 'abc@google.com', 'excluir', 'P/3'));
+    await assertSucceeds(getDoc(doc(p3, 'edicoesAgendaCfp/abc_google_com')));
+    const cfp = como('conta-cfp', { perfil: 'cfp' });
+    await assertFails(pedirEdicaoCfp(cfp, 'x', 'excluir', 'CFP'));
+    await assertFails(getDoc(doc(cfp, 'edicoesAgendaCfp/abc_google_com')));
+    const base = { eventoId: 'y', excluir: false, titulo: 'Op', inicio: '2026-11-18', fim: '2026-11-17', status: 'pedido', pedidoPor: 'P/3' };
+    await assertFails(setDoc(doc(p3, 'edicoesAgendaCfp/y'), base));
+    await assertFails(setDoc(doc(p3, 'edicoesAgendaCfp/y'), { ...base, fim: '2026-11-18', status: 'feito' }));
+  });
+
   test('CFP e P/3 leem a agenda do CFP; Cia e Sala não; ninguém escreve (só o Apps Script)', async () => {
     const cfp = como('conta-cfp', { perfil: 'cfp' });
     await assertSucceeds(getDoc(doc(cfp, 'agendaCfp/eventos')));

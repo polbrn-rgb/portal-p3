@@ -51,7 +51,7 @@ function montar(agora = { valor: Date.parse('2026-11-21T12:00:00Z') }) {
     'importarEmails_', 'processarPlanilhas_', 'gravarResultados_', 'sincronizarAgendaCfp_', 'sincronizarControleOperacoes_',
     'processarEap_', 'processarRelatorios_', 'processarDocsMensais_', 'processarIcc_', 'levarEfetivoManual_', 'processarEmails_', 'processarQap_',
     'processarAcessos_', 'processarRac_', 'processarBackupBanco_', 'pedirTrocaDeSenha_', 'limparEncaminhamentosOrfaos_', 'apagarFotosVencidas_',
-    'apagarOrdensVencidas_', 'apagarAnexosParados_', 'processarEscoltas_', 'processarMapaForca_', 'processarCpp_',
+    'apagarOrdensVencidas_', 'apagarAnexosParados_', 'processarEscoltas_', 'processarMapaForca_', 'processarCpp_', 'processarEdicoesCfp_',
   ];
   for (const nome of etapas) ctx[nome] = () => chamadas.push(nome);
   // Gravações no Firestore (saude/motor); os testes que leem o Firestore trocam por outro.
@@ -95,6 +95,7 @@ describe('rodada do motor', () => {
     expect(m.chamadas).toContain('apagarOrdensVencidas_');
     expect(m.chamadas).toContain('processarMapaForca_');
     expect(m.chamadas).toContain('processarCpp_');
+    expect(m.chamadas).toContain('processarEdicoesCfp_');
     expect(m.chamadas.filter((c) => c.startsWith('erro:'))).toEqual([]);
     expect(m.chamadas).toContain('sincronizarAgendaCfp_');
     expect(m.chamadas).toContain('sincronizarControleOperacoes_');
