@@ -26,7 +26,7 @@ test('Mapa Força: padrão, dia diferente, conferência e lançamento copiado', 
 
   // Sem os dados obrigatórios não copia.
   await page.getByRole('button', { name: /Copiar lançamento \(3 dias\)/ }).click();
-  await expect(page.getByRole('alert')).toContainText('Corrija os dados de: 21/12, 22/12, 23/12');
+  await expect(page.getByRole('alert')).toContainText('Corrija os dados de 21/12, 22/12, 23/12:');
 
   const padrao = page.getByRole('group', { name: 'Padrão (todos os dias)' });
   await padrao.getByLabel(/^Operação/).selectOption(operacao);
