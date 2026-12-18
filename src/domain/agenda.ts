@@ -13,11 +13,12 @@ export const VISOES: { id: Visao; rotulo: string }[] = [
   { id: 'mes', rotulo: 'Mês' },
 ];
 
-export type Repeticao = 'nao' | 'diaria' | 'semanal' | 'mensal' | 'anual';
+export type Repeticao = 'nao' | 'diaria' | 'semanal' | 'dias' | 'mensal' | 'anual';
 export const REPETICOES: { id: Repeticao; rotulo: string }[] = [
   { id: 'nao', rotulo: 'Não se repete' },
   { id: 'diaria', rotulo: 'Todos os dias' },
   { id: 'semanal', rotulo: 'Toda semana' },
+  { id: 'dias', rotulo: 'Dias da semana escolhidos' },
   { id: 'mensal', rotulo: 'Todo mês' },
   { id: 'anual', rotulo: 'Todo ano' },
 ];
@@ -106,6 +107,11 @@ export type DadosCompromisso = {
   repeticao: Repeticao;
   /** '' = repete sem fim. */
   repetirAte: string;
+  /** Repetição 'dias': dias da semana em que acontece (0 = domingo). */
+  diasSemana?: number[];
+  /** Evento da agenda do CFP que este evento substitui (editado no portal). */
+  cfpId?: string;
+  pastaUrl?: string;
   /** Integração com o Numerador: demanda ligada ao evento. */
   demandaId: string;
   demandaNumero: number | null;
@@ -163,6 +169,9 @@ export function normalizarCompromisso(d: DadosCompromisso): DadosCompromisso {
     horaInicio: d.diaInteiro ? '' : d.horaInicio,
     horaFim: d.diaInteiro ? '' : d.horaFim,
     repetirAte: d.repeticao === 'nao' ? '' : d.repetirAte,
+    diasSemana: d.repeticao === 'dias' ? [...new Set(d.diasSemana ?? [])].filter((x) => x >= 0 && x <= 6).sort() : [],
+    cfpId: d.cfpId ?? '',
+    pastaUrl: d.pastaUrl ?? '',
     demandaId: d.demandaNumero ? d.demandaId : '',
     demandaTitulo: d.demandaNumero ? d.demandaTitulo : '',
   };
@@ -187,6 +196,7 @@ export function validarCompromisso(bruto: DadosCompromisso): ErrosCompromisso {
     if (!ehDataISO(d.repetirAte)) erros.repetirAte = 'Data inválida.';
     else if (!erros.data && d.repetirAte < d.data) erros.repetirAte = 'Tem que ser depois do início.';
   }
+  if (d.repeticao === 'dias' && !d.diasSemana?.length) erros.diasSemana = 'Escolha pelo menos um dia da semana.';
   if (d.demandaNumero !== null && !d.demandaId) erros.demandaNumero = 'Demanda não encontrada no Numerador.';
   return erros;
 }
@@ -298,7 +308,7 @@ export function dataPorExtenso(dia: string): string {
 // ---------- Repetição ----------
 
 /** Dias de início de cada vez que o evento acontece e que aparecem entre `de` e `ate`. */
-export function ocorrencias(c: Pick<Compromisso, 'data' | 'dataFim' | 'repeticao' | 'repetirAte'> & { excecoes?: string[] }, de: string, ate: string): string[] {
+export function ocorrencias(c: Pick<Compromisso, 'data' | 'dataFim' | 'repeticao' | 'repetirAte' | 'diasSemana'> & { excecoes?: string[] }, de: string, ate: string): string[] {
   const duracao = Math.max(0, diasEntre(c.data, c.dataFim || c.data));
   const fim = c.repeticao === 'nao' ? c.data : c.repetirAte && c.repetirAte < ate ? c.repetirAte : ate;
   const pula = new Set(c.excecoes ?? []);
@@ -308,6 +318,15 @@ export function ocorrencias(c: Pick<Compromisso, 'data' | 'dataFim' | 'repeticao
   };
   if (c.repeticao === 'nao') {
     entra(c.data);
+    return lista;
+  }
+  if (c.repeticao === 'dias') {
+    const dias = new Set(c.diasSemana ?? []);
+    if (!dias.size) return lista;
+    const desde = somarDias(de, -duracao);
+    for (let dia = desde > c.data ? desde : c.data; dia <= fim && dia <= ate; dia = somarDias(dia, 1)) {
+      if (dias.has(diaDaSemana(dia))) entra(dia);
+    }
     return lista;
   }
   if (c.repeticao === 'diaria' || c.repeticao === 'semanal') {
@@ -357,6 +376,8 @@ export type ItemAgenda = {
   demandaId?: string;
   demandaNumero?: string;
   pastaUrl?: string;
+  /** Evento lido da agenda do CFP (dá para editar: vira um evento da P/3 no lugar dele). */
+  missaoCfp?: MissaoCfp;
   /** Prazo da P/3 (agenda das Cias): tela onde a Cia resolve. */
   href?: string;
   rotuloLink?: string;
@@ -383,6 +404,7 @@ export function itensDosCompromissos(lista: Compromisso[], de: string, ate: stri
         ocorrencia: inicio,
         demandaId: c.demandaId || undefined,
         demandaNumero: c.demandaNumero ? `Nº ${c.demandaNumero}` : undefined,
+        pastaUrl: c.pastaUrl || undefined,
       });
     }
   }
@@ -421,9 +443,10 @@ export function itensDasDemandas(demandas: Demanda[], de: string, ate: string): 
   return itens;
 }
 
-export function itensDoCfp(missoes: MissaoCfp[], de: string, ate: string): ItemAgenda[] {
+/** `editados`: ids dos eventos do CFP já editados no portal (o evento editado aparece no lugar). */
+export function itensDoCfp(missoes: MissaoCfp[], de: string, ate: string, editados: Set<string> = new Set()): ItemAgenda[] {
   return missoes
-    .filter((m) => ehDataISO(m.inicio) && (m.fim || m.inicio) >= de && m.inicio <= ate)
+    .filter((m) => !editados.has(m.id) && ehDataISO(m.inicio) && (m.fim || m.inicio) >= de && m.inicio <= ate)
     .map((m) => ({
       chave: `cfp-${m.id}`,
       camada: 'cfp' as const,
@@ -436,6 +459,7 @@ export function itensDoCfp(missoes: MissaoCfp[], de: string, ate: string): ItemA
       cor: 'verde' as const,
       pastaUrl: m.pastaUrl || undefined,
       demandaNumero: m.numero ? `Nº ${m.numero}` : undefined,
+      missaoCfp: m,
     }));
 }
 
@@ -497,4 +521,16 @@ export function quandoDoItem(i: ItemAgenda): string {
   const curta = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
   if (!i.diaInteiro) return `${i.horaInicio} – ${i.horaFim}`;
   return i.inicio === i.fim ? 'Dia inteiro' : `${curta(i.inicio)} – ${curta(i.fim)}`;
+}
+
+/** Evento do CFP aberto para edição: o formulário já vem preenchido com ele. */
+export function compromissoDoCfp(m: MissaoCfp): DadosCompromisso {
+  const fim = m.fim && m.fim >= m.inicio ? m.fim : m.inicio;
+  return { ...compromissoVazio(m.inicio), titulo: `CFP · ${m.titulo}`.slice(0, LIMITE_TITULO), dataFim: fim, cor: 'verde', cfpId: m.id, pastaUrl: m.pastaUrl || '' };
+}
+
+/** "Toda semana", ou "Toda SEG, QUA, SEX" na repetição por dias da semana. */
+export function rotuloRepeticao(c: Pick<DadosCompromisso, 'repeticao' | 'diasSemana'>): string {
+  if (c.repeticao === 'dias') return `Toda ${(c.diasSemana ?? []).map((n) => DIAS_CURTOS[n]).join(', ')}`;
+  return REPETICOES.find((r) => r.id === c.repeticao)?.rotulo ?? '';
 }

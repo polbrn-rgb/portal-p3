@@ -85,6 +85,8 @@ describe('Agenda da P/3', () => {
     await assertFails(addDoc(collection(p3, COLECAO_AGENDA), { ...base, titulo: '' }));
     await assertFails(addDoc(collection(p3, COLECAO_AGENDA), { ...base, dataFim: '2026-11-01' }));
     await assertFails(addDoc(collection(p3, COLECAO_AGENDA), { ...base, repeticao: 'cada hora' }));
+    await assertFails(addDoc(collection(p3, COLECAO_AGENDA), { ...base, repeticao: 'dias', diasSemana: [] }));
+    await assertSucceeds(addDoc(collection(p3, COLECAO_AGENDA), { ...base, repeticao: 'dias', diasSemana: [1, 3] }));
     await assertFails(addDoc(collection(p3, COLECAO_AGENDA), { ...base, criadoPor: '' }));
     // Quem lançou não muda.
     const id = await criarCompromisso(p3, evento(), 'Sd PM TESTE');

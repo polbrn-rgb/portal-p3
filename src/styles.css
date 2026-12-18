@@ -4361,3 +4361,48 @@ li.agenda-linha {
   font-size: 0.85em;
   margin: 0.25rem 0 0.5rem;
 }
+
+/* Repetição por dias da semana: botões grandes que cabem numa linha no celular. */
+.agenda-dias-semana {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+.agenda-dias-semana legend {
+  margin-bottom: 0.35rem;
+}
+.agenda-dias-semana .mensagem {
+  grid-column: 1 / -1;
+}
+.agenda-dia-semana {
+  position: relative;
+}
+.agenda-dia-semana input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.agenda-dia-semana span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  border: 1px solid #c8ccd2;
+  border-radius: 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.agenda-dia-semana input:checked + span {
+  background: var(--cor-primaria);
+  border-color: var(--cor-primaria);
+  color: #fff;
+}
+.agenda-dia-semana input:focus-visible + span {
+  outline: 2px solid var(--cor-primaria);
+  outline-offset: 2px;
+}
