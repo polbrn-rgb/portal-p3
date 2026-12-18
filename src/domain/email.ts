@@ -57,8 +57,9 @@ export type PedidoEmail = {
 export type EmailEnviado = PedidoEmail & { id: string; criadoEm?: { toDate: () => Date } | null };
 
 /** Dados da assinatura de cada Responsável do numerador (o Administrador preenche). */
-export type DadosAssinatura = { nome: string; re: string; nomeCompleto: string; posto: string };
-export type Assinatura = DadosAssinatura & { id: string };
+export type DadosAssinatura = { nome: string; re: string; nomeCompleto: string; posto: string; cargo?: string };
+/** comandante: assinatura de comandante criada pelo Administrador; emUso: a que vai em todos os e-mails no lugar do Capitão. */
+export type Assinatura = DadosAssinatura & { id: string; comandante?: boolean; emUso?: boolean };
 
 /** Cargo pela graduação: Cap = chefe; Sgt/Subten = encarregado; Cb/Sd = auxiliar. */
 export function cargoDoPosto(posto: string): string {
@@ -69,16 +70,22 @@ export function cargoDoPosto(posto: string): string {
   return '';
 }
 
-/** "SD PM - 1C - Auxiliar de operações" */
-export function linhaCargo(posto: string): string {
-  const cargo = cargoDoPosto(posto);
+/** "SD PM - 1C - Auxiliar de operações" (cargo digitado vale mais que o da graduação). */
+export function linhaCargo(posto: string, cargoInformado = ''): string {
+  const cargo = cargoInformado.trim() || cargoDoPosto(posto);
   return cargo ? `${posto.trim()} - ${cargo}` : posto.trim();
 }
 
-/** A assinatura do Capitão (chefe da seção) vai em todos os e-mails. */
+/** Vai em todos os e-mails: a do comandante marcado "em uso"; sem marcação, a do Capitão (chefe da seção). */
 export function assinaturaChefe(lista: Assinatura[]): Assinatura | undefined {
-  return lista.find((a) => categoriaDoPosto(a.posto) === 'cap' && a.nomeCompleto.trim());
+  return (
+    lista.find((a) => a.emUso && a.nomeCompleto.trim() && a.posto.trim()) ??
+    lista.find((a) => !a.comandante && categoriaDoPosto(a.posto) === 'cap' && a.nomeCompleto.trim())
+  );
 }
+
+/** Id do documento da assinatura de um comandante criado no Administrador. */
+export const idComandante = (nome: string) => `cmt-${idAssinatura(nome)}`;
 
 export function validarAssinatura(d: DadosAssinatura): Partial<Record<keyof DadosAssinatura, string>> {
   const e: Partial<Record<keyof DadosAssinatura, string>> = {};
@@ -191,7 +198,13 @@ export function montarHtmlEmail(c: ConteudoEmail, img: { chefe: string; transmis
   // Texto puro ou com negrito/itálico/sublinhado/cor (domain/textoRico): as marcas já vêm filtradas.
   const paragrafos = corpoParaHtml(ehRico(c.corpo) ? c.corpo : c.corpo.trim())
     .split(/\n{2,}/)
-    .map((t) => p('text-indent:48px;text-align:justify;margin-bottom:12px;', t.replace(/\n/g, '<br>')))
+    // Cada linha (Enter ou Shift+Enter) sai com o recuo de parágrafo; a linha em branco separa os blocos.
+    .map((bloco) =>
+      bloco
+        .split('\n')
+        .map((linha, i, todas) => p(`text-indent:48px;text-align:justify;${i === todas.length - 1 ? 'margin-bottom:12px;' : ''}`, linha))
+        .join(''),
+    )
     .join('');
   const imagem = (src: string, alt: string) =>
     src

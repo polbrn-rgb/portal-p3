@@ -2564,6 +2564,24 @@ fieldset:has(> .erro-campo) > legend {
   gap: 12px;
 }
 
+.comandante-em-uso {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.comandante-em-uso h3 {
+  margin: 0;
+}
+
+/* Celular: o botão vai para baixo do campo, com largura toda. */
+@media (max-width: 480px) {
+  .comandante-em-uso .linha-re {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
 .assinatura-item {
   display: grid;
   gap: 6px;

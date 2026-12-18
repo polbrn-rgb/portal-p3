@@ -66,7 +66,7 @@ describe('sanitizarRico', () => {
 describe('montarHtmlEmail com texto formatado', () => {
   it('texto puro continua saindo como antes', () => {
     const h = montarHtmlEmail({ ...base, corpo: 'Linha 1\nLinha 2\n\nSegundo <parágrafo> & mais' }, img);
-    expect(h).toContain('Linha 1<br>Linha 2</p>');
+    expect(h).toContain('justify;">Linha 1</p><p style="margin:0;text-indent:48px;text-align:justify;margin-bottom:12px;">Linha 2</p>');
     expect(h).toContain('Segundo &lt;parágrafo&gt; &amp; mais</p>');
   });
 

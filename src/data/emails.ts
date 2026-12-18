@@ -9,6 +9,8 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  deleteDoc,
+  writeBatch,
   where,
   type Firestore,
 } from 'firebase/firestore';
@@ -58,8 +60,29 @@ export async function salvarAssinatura(db: Firestore, id: string, d: DadosAssina
     re: d.re.trim(),
     nomeCompleto: d.nomeCompleto.trim(),
     posto: d.posto.trim(),
+    cargo: (d.cargo ?? '').trim(),
     atualizadoEm: serverTimestamp(),
   });
+}
+
+/** Grava a assinatura de um comandante (substituto do Capitão), sem mexer em qual está em uso. */
+export async function salvarComandante(db: Firestore, id: string, d: DadosAssinatura): Promise<void> {
+  await setDoc(
+    doc(db, 'assinaturas', id),
+    { nome: d.nome.trim(), re: d.re.trim(), nomeCompleto: d.nomeCompleto.trim(), posto: d.posto.trim(), cargo: (d.cargo ?? '').trim(), comandante: true, atualizadoEm: serverTimestamp() },
+    { merge: true },
+  );
+}
+
+export async function excluirComandante(db: Firestore, id: string): Promise<void> {
+  await deleteDoc(doc(db, 'assinaturas', id));
+}
+
+/** Marca qual assinatura vai em todos os e-mails (id vazio = volta para a do Capitão). */
+export async function usarAssinaturaChefe(db: Firestore, lista: Assinatura[], id: string): Promise<void> {
+  const lote = writeBatch(db);
+  for (const a of lista) if (!!a.emUso !== (a.id === id)) lote.update(doc(db, 'assinaturas', a.id), { emUso: a.id === id });
+  await lote.commit();
 }
 
 export const assinaturaDe = (lista: Assinatura[], nome: string) => lista.find((a) => a.id === idAssinatura(nome));
