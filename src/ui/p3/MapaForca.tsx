@@ -4,6 +4,7 @@ import { formatarData, hojeISO } from '../../domain/datas';
 import {
   chaveMapa,
   CIAS_SICOORDOP,
+  dadosDoDia,
   diasComErro,
   diasDoPeriodo,
   erroDoPeriodo,
@@ -55,7 +56,8 @@ export function MapaForca() {
     const errosPeriodo = erroDoPeriodo(de, ate);
     const comErro = diasComErro(lancamento);
     if (errosPeriodo || comErro.length) {
-      return setErro(errosPeriodo || `Corrija os dados de: ${comErro.map((d) => formatarData(d).slice(0, 5)).join(', ')}.`);
+      return setErro(errosPeriodo ||
+          `Corrija os dados de ${comErro.map((d) => formatarData(d).slice(0, 5)).join(', ')}: ${Object.values(validarMapa(dadosDoDia(lancamento, comErro[0]))).join(' ')}`);
     }
     setErro('');
     try {
@@ -255,7 +257,7 @@ function FormMapa(p: { titulo: string; valor: DadosMapa; aoMudar: (d: DadosMapa)
             <option value="NAO">NÃO</option>
           </select>
         </Campo>
-        <Campo rotulo="Quantidade de COP utilizada" obrigatorio erro={v.qtdCop ? erros.qtdCop : undefined}>
+        <Campo rotulo="Quantidade de COP utilizada" obrigatorio erro={erros.qtdCop}>
           <input inputMode="numeric" maxLength={3} value={v.qtdCop} onChange={(e) => mudar({ qtdCop: e.target.value })} />
         </Campo>
       </div>
@@ -269,7 +271,7 @@ function FormMapa(p: { titulo: string; valor: DadosMapa; aoMudar: (d: DadosMapa)
           <textarea rows={2} maxLength={500} value={v.obsCop} onChange={(e) => mudar({ obsCop: e.target.value })} />
         </Campo>
       )}
-      <Campo rotulo="Locais (um por linha; sem acento, Ç ou ponto)" obrigatorio>
+      <Campo rotulo="Locais (um por linha; sem acento, Ç ou ponto)" obrigatorio erro={erros.locais}>
         <textarea rows={3} value={v.locais} placeholder="AREA DO BATALHAO" onChange={(e) => mudar({ locais: e.target.value })} />
       </Campo>
     </fieldset>
