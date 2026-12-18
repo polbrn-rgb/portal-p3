@@ -50,6 +50,16 @@ test('Agenda: criar, ver no Mês/Semana/Dia, editar e excluir evento', async ({ 
   await detalhe.getByRole('button', { name: '✏️ Editar' }).click();
   const edicao = page.getByRole('dialog', { name: 'Editar evento' });
   await edicao.getByLabel(/^Título/).fill(`${titulo} (mudou)`);
+  // Repetir em dias da semana escolhidos: já vem marcado o dia do evento; sem nenhum dia não salva.
+  await edicao.getByRole('combobox').selectOption('dias');
+  const diaDoEvento = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'][new Date().getDay()];
+  await expect(edicao.getByRole('checkbox', { name: diaDoEvento })).toBeChecked();
+  await edicao.getByRole('checkbox', { name: diaDoEvento }).uncheck();
+  await edicao.getByRole('button', { name: 'Salvar' }).click();
+  await expect(edicao.getByText('Escolha pelo menos um dia da semana.')).toBeVisible();
+  await edicao.getByRole('checkbox', { name: diaDoEvento }).check();
+  await edicao.getByLabel(/^Repetir até/).fill(hoje());
+  expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
   await edicao.getByRole('button', { name: 'Salvar' }).click();
   await expect(evento(page, `${titulo} \\(mudou\\)`)).toBeVisible();
 
@@ -61,8 +71,9 @@ test('Agenda: criar, ver no Mês/Semana/Dia, editar e excluir evento', async ({ 
   // Excluir, com confirmação.
   await evento(page, `${titulo} \\(mudou\\)`).click();
   const aberto = page.getByRole('dialog', { name: `${titulo} (mudou)` });
+  await expect(aberto).toContainText('🔁 Toda ');
   await aberto.getByRole('button', { name: '🗑️ Excluir' }).click();
-  await aberto.getByRole('button', { name: '🗑️ Sim, excluir' }).click();
+  await aberto.getByRole('button', { name: 'Toda a série' }).click();
   await expect(aberto).toHaveCount(0);
   await expect(evento(page, titulo)).toHaveCount(0);
 });

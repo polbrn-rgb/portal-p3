@@ -6,7 +6,9 @@ import {
   fimDaSerie,
   gradeDoMes,
   itensDasDemandas,
+  compromissoDoCfp,
   itensDoCfp,
+  rotuloRepeticao,
   itensDoDia,
   itensDosCompromissos,
   itensDosPrazos,
@@ -127,6 +129,14 @@ describe('repetição', () => {
     expect(ocorrencias(semanal, '2026-11-01', '2026-12-31')).toEqual(['2026-11-18', '2026-11-25', '2026-12-09']);
   });
 
+  test('dias da semana escolhidos (SEG, QUA, SEX), respeitando o início, o "até" e os dias apagados', () => {
+    const c = comp({ repeticao: 'dias', diasSemana: [1, 3, 5], repetirAte: '2026-11-30', excecoes: ['2026-11-23'] });
+    expect(ocorrencias(c, '2026-11-15', '2026-12-06')).toEqual(['2026-11-18', '2026-11-20', '2026-11-25', '2026-11-27', '2026-11-30']);
+    expect(rotuloRepeticao(c)).toBe('Toda SEG, QUA, SEX');
+    expect(validarCompromisso({ ...c, titulo: 'x', diasSemana: [] }).diasSemana).toBe('Escolha pelo menos um dia da semana.');
+    expect(normalizarCompromisso({ ...c, repeticao: 'semanal' }).diasSemana).toEqual([]);
+  });
+
   test('mensal pula o mês sem o dia (31) e anual pula o 29/02 fora do bissexto', () => {
     const mensal = comp({ data: '2026-01-31', dataFim: '2026-01-31', repeticao: 'mensal' });
     expect(ocorrencias(mensal, '2026-01-01', '2026-05-31')).toEqual(['2026-01-31', '2026-03-31', '2026-05-31']);
@@ -190,6 +200,10 @@ describe('integração com o Numerador', () => {
       '2026-11-21',
     );
     expect(itens).toHaveLength(1);
+    expect(itensDoCfp([{ id: 'e1', titulo: 'Op', inicio: '2026-11-20', fim: '', pastaUrl: '', numero: 0 }], '2026-11-15', '2026-11-21', new Set(['e1']))).toEqual([]);
+    expect(compromissoDoCfp({ id: 'e1', titulo: 'Op', inicio: '2026-11-20', fim: '2026-11-22', pastaUrl: 'https://drive/x', numero: 0 })).toMatchObject({
+      titulo: 'CFP · Op', diaInteiro: true, data: '2026-11-20', dataFim: '2026-11-22', cfpId: 'e1', pastaUrl: 'https://drive/x',
+    });
     expect(itens[0]).toMatchObject({ camada: 'cfp', titulo: 'CFP · Operação Natal', pastaUrl: 'https://drive/x', demandaNumero: 'Nº 2100' });
   });
 });

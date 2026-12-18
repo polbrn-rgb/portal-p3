@@ -10,7 +10,7 @@ import {
   observarDemandasDoPeriodo,
 } from '../../data/agenda';
 import { obterDemanda } from '../../data/demandas';
-import { observarAgendaCfp, type AgendaCfp } from '../../data/missoes';
+import { observarAgendaCfp, type AgendaCfp, type MissaoCfp } from '../../data/missoes';
 import {
   andar,
   CAMADAS,
@@ -22,6 +22,9 @@ import {
   dataPorExtenso,
   diaDaSemana,
   DIAS_CURTOS,
+  DIAS_SEMANA,
+  compromissoDoCfp,
+  rotuloRepeticao,
   diasDaSemana,
   gradeDoMes,
   itensDasDemandas,
@@ -47,7 +50,7 @@ import {
   type ItemAgenda,
   type Visao,
 } from '../../domain/agenda';
-import { formatarData, hojeISO } from '../../domain/datas';
+import { ehDataISO, formatarData, hojeISO } from '../../domain/datas';
 import { UNIDADES } from '../../domain/unidades';
 import type { Demanda } from '../../domain/demanda';
 import { db } from '../../lib/firebase';
@@ -145,7 +148,7 @@ export function Agenda({ rota, dono = 'p3', prazos = [] }: { rota: string; dono?
     const todos = [
       ...itensDosCompromissos(comp.valor ?? [], de, ate),
       ...itensDasDemandas(dem.valor ?? [], de, ate),
-      ...itensDoCfp(cfp.valor?.eventos ?? [], de, ate),
+      ...itensDoCfp(cfp.valor?.eventos ?? [], de, ate, new Set((comp.valor ?? []).map((c) => c.cfpId ?? '').filter(Boolean))),
       ...(ehP3 ? [] : itensDosPrazos(prazos, de, ate)),
     ];
     return todos.filter((i) => camadas.includes(i.camada));
@@ -248,6 +251,10 @@ export function Agenda({ rota, dono = 'p3', prazos = [] }: { rota: string; dono?
           aoEditar={(c) => {
             setAberto(null);
             setForm({ inicial: c, existente: c });
+          }}
+          aoEditarCfp={(m) => {
+            setAberto(null);
+            setForm({ inicial: compromissoDoCfp(m) });
           }}
         />
       )}
@@ -516,11 +523,13 @@ function DetalheItem({
   dono,
   aoFechar,
   aoEditar,
+  aoEditarCfp,
 }: {
   item: ItemAgenda;
   dono: DonoAgenda;
   aoFechar: () => void;
   aoEditar: (c: Compromisso) => void;
+  aoEditarCfp: (m: MissaoCfp) => void;
 }) {
   const ehP3 = dono === 'p3';
   const [confirmar, setConfirmar] = useState(false);
@@ -556,7 +565,7 @@ function DetalheItem({
           {quando}
           {!i.diaInteiro && ` · ${i.horaInicio} – ${i.horaFim}`}
         </p>
-        {c && repete && <p>🔁 {REPETICOES.find((r) => r.id === c.repeticao)?.rotulo}{c.repetirAte ? ` até ${formatarData(c.repetirAte)}` : ''}</p>}
+        {c && repete && <p>🔁 {rotuloRepeticao(c)}{c.repetirAte ? ` até ${formatarData(c.repetirAte)}` : ''}</p>}
         {i.local && <p>📍 {i.local}</p>}
         {i.descricao && <p className="agenda-detalhe-texto">{i.descricao}</p>}
         {i.concluido && <p>{i.camada === 'prazoP3' ? '✅ Já respondido/enviado' : '✅ Demanda concluída no Numerador'}</p>}
@@ -577,6 +586,7 @@ function DetalheItem({
         )}
         {c && <p className="agenda-detalhe-quem">Lançado por {c.criadoPor}{c.atualizadoPor ? ` · alterado por ${c.atualizadoPor}` : ''}</p>}
         {!c && i.camada === 'prazoP3' && <p className="agenda-detalhe-quem">Prazo definido pela P/3: não dá para mudar aqui.</p>}
+        {!c && i.camada === 'cfp' && ehP3 && <p className="agenda-detalhe-quem">Vem da agenda do CFP: ao editar, a versão do portal fica no lugar desta.</p>}
         {!c && i.camada !== 'cfp' && i.camada !== 'prazoP3' && <p className="agenda-detalhe-quem">Vem do Numerador: para mudar a data, edite a demanda.</p>}
         <Mensagem tipo="erro">{falha}</Mensagem>
 
@@ -611,6 +621,11 @@ function DetalheItem({
                   ✏️ Editar
                 </button>
               </>
+            )}
+            {!c && ehP3 && i.missaoCfp && (
+              <button className="botao" type="button" onClick={() => aoEditarCfp(i.missaoCfp!)}>
+                ✏️ Editar
+              </button>
             )}
           </div>
         )}
@@ -680,7 +695,7 @@ function FormCompromisso({ inicial, existente, dono, aoFechar }: Formulario & { 
         onSubmit={salvar}
         noValidate
       >
-        <h3 id="titulo-form-evento">{existente ? 'Editar evento' : 'Novo evento'}</h3>
+        <h3 id="titulo-form-evento">{existente || inicial.cfpId ? 'Editar evento' : 'Novo evento'}</h3>
         {existente && existente.repeticao !== 'nao' && <p>A mudança vale para todos os dias da série.</p>}
         <Campo rotulo="Título" obrigatorio erro={erros.titulo}>
           <input value={d.titulo} maxLength={200} autoFocus onChange={(e) => muda('titulo', e.target.value)} />
@@ -729,7 +744,13 @@ function FormCompromisso({ inicial, existente, dono, aoFechar }: Formulario & { 
         )}
         <div className="grade agenda-grade-2">
           <Campo rotulo="Repetir">
-            <select value={d.repeticao} onChange={(e) => muda('repeticao', e.target.value as DadosCompromisso['repeticao'])}>
+            <select
+              value={d.repeticao}
+              onChange={(e) => {
+                const r = e.target.value as DadosCompromisso['repeticao'];
+                setD((x) => ({ ...x, repeticao: r, diasSemana: r === 'dias' && !x.diasSemana?.length && ehDataISO(x.data) ? [diaDaSemana(x.data)] : x.diasSemana }));
+              }}
+            >
               {REPETICOES.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.rotulo}
@@ -743,6 +764,25 @@ function FormCompromisso({ inicial, existente, dono, aoFechar }: Formulario & { 
             </Campo>
           )}
         </div>
+        {d.repeticao === 'dias' && (
+          <fieldset className="agenda-dias-semana">
+            <legend>Repetir nos dias</legend>
+            {DIAS_CURTOS.map((rotulo, n) => (
+              <label key={n} className="agenda-dia-semana" title={DIAS_SEMANA[n]}>
+                <input
+                  type="checkbox"
+                  aria-label={DIAS_SEMANA[n]}
+                  checked={(d.diasSemana ?? []).includes(n)}
+                  onChange={(e) =>
+                    muda('diasSemana', e.target.checked ? [...(d.diasSemana ?? []), n] : (d.diasSemana ?? []).filter((x) => x !== n))
+                  }
+                />
+                <span>{rotulo}</span>
+              </label>
+            ))}
+            {erros.diasSemana && <p className="mensagem erro">{erros.diasSemana}</p>}
+          </fieldset>
+        )}
         <Campo rotulo="Local">
           <input value={d.local} onChange={(e) => muda('local', e.target.value)} />
         </Campo>

@@ -496,7 +496,10 @@ service cloud.firestore {
         && d.dataFim is string && d.dataFim.matches(dataISO) && d.dataFim >= d.data
         && d.fimSerie is string && d.fimSerie >= d.data
         && d.diaInteiro is bool
-        && d.repeticao in ['nao', 'diaria', 'semanal', 'mensal', 'anual']
+        && d.repeticao in ['nao', 'diaria', 'semanal', 'dias', 'mensal', 'anual']
+        && (d.repeticao != 'dias' || (d.get('diasSemana', []) is list && d.get('diasSemana', []).size() > 0 && d.get('diasSemana', []).size() <= 7))
+        && d.get('cfpId', '') is string && d.get('cfpId', '').size() <= 300
+        && d.get('pastaUrl', '') is string && d.get('pastaUrl', '').size() <= 1000
         && d.descricao is string && d.descricao.size() <= 5000
         && d.excecoes is list && d.excecoes.size() <= 500
         && d.criadoPor is string && d.criadoPor.size() > 0;
