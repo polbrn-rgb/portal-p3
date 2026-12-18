@@ -64,7 +64,7 @@ function escrever(ctx: CanvasRenderingContext2D, texto: string, y: number, taman
 }
 
 /** PNG (data URL) da assinatura de uma pessoa: nome completo, posto - cargo, fones e endereço. */
-export async function desenharAssinatura(p: { nomeCompleto: string; posto: string }): Promise<string> {
+export async function desenharAssinatura(p: { nomeCompleto: string; posto: string; cargo?: string }): Promise<string> {
   const [img] = await Promise.all([carregarModelo(), carregarFonte()]);
   const canvas = document.createElement('canvas');
   canvas.width = img.naturalWidth * ESCALA;
@@ -77,7 +77,7 @@ export async function desenharAssinatura(p: { nomeCompleto: string; posto: strin
   ctx.textBaseline = 'alphabetic';
   const largura = img.naturalWidth - X - 8;
   escrever(ctx, p.nomeCompleto.trim().toUpperCase(), 26.5, 17, 700, '#2f3032', largura);
-  escrever(ctx, linhaCargo(p.posto), 42.5, 12.5, 400, '#4f5961', largura);
+  escrever(ctx, linhaCargo(p.posto, p.cargo), 42.5, 12.5, 400, '#4f5961', largura);
   escrever(ctx, FONES_ASSINATURA, 61.5, 12, 400, '#4f5961', largura);
   escrever(ctx, ENDERECO_ASSINATURA, 75.5, 12, 400, '#4f5961', largura);
   return canvas.toDataURL('image/png');

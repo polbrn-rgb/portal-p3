@@ -237,7 +237,7 @@ function Compor(
   const chefe = assinaturaChefe(p.assinaturas);
   const transmissor = r.dados.transmissor ? assinaturaDe(p.assinaturas, r.dados.transmissor) : undefined;
   const faltaAssinatura = !chefe
-    ? 'Falta a assinatura do Capitão, chefe da seção (Administrador → Assinaturas de e-mail).'
+    ? 'Falta a assinatura do comandante (Capitão ou substituto) (Administrador → Assinaturas de e-mail).'
     : r.dados.transmissor && !transmissor?.nomeCompleto
       ? `Falta a assinatura de ${r.dados.transmissor} (Administrador → Assinaturas de e-mail).`
       : '';

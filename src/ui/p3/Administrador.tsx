@@ -27,8 +27,8 @@ import {
   type ItemLista,
   type Listas,
 } from '../../domain/listasConfig';
-import { observarAssinaturas, salvarAssinatura } from '../../data/emails';
-import { assinaturaChefe, cargoDoPosto, idAssinatura, validarAssinatura, type Assinatura, type DadosAssinatura } from '../../domain/email';
+import { excluirComandante, observarAssinaturas, salvarAssinatura, salvarComandante, usarAssinaturaChefe } from '../../data/emails';
+import { assinaturaChefe, cargoDoPosto, idAssinatura, idComandante, validarAssinatura, type Assinatura, type DadosAssinatura } from '../../domain/email';
 import { buscarPolicial } from '../../data/efetivo';
 import { desenharAssinatura } from '../../lib/assinatura';
 import { mensagemErroLogin } from '../../domain/mensagens';
@@ -559,7 +559,8 @@ function Assinaturas({ db, responsaveis }: { db: Firestore; responsaveis: readon
         Preencha cada Responsável do numerador (digite o RE para buscar no banco de efetivo). O cargo sai da graduação: Cap = Chefe Seção
         Operacional, Sgt = Encarregado Seção Operacional, Cb/Sd = Auxiliar de operações. A do Capitão vai em todos os e-mails.
       </p>
-      {lista.valor && !chefe && <p className="mensagem aviso">Falta a assinatura do Capitão (chefe da seção): os e-mails só saem com ela.</p>}
+      {lista.valor && !chefe && <p className="mensagem aviso">Falta a assinatura do comandante (Capitão ou substituto): os e-mails só saem com ela.</p>}
+      {lista.valor && <ComandanteEmUso db={db} lista={lista.valor} />}
       {lista.erro && <p className="mensagem erro">{lista.erro}</p>}
       <ul className="lista-assinaturas">
         {responsaveis.map((r) => (
@@ -570,8 +571,77 @@ function Assinaturas({ db, responsaveis }: { db: Firestore; responsaveis: readon
   );
 }
 
-function LinhaAssinatura({ db, nome, atual }: { db: Firestore; nome: string; atual?: Assinatura }) {
-  const [dados, setDados] = useState<DadosAssinatura>({ nome, re: '', nomeCompleto: '', posto: '' });
+/** Qual comandante assina os e-mails: o Capitão (padrão) ou um substituto cadastrado aqui. */
+function ComandanteEmUso({ db, lista }: { db: Firestore; lista: Assinatura[] }) {
+  const comandantes = lista.filter((a) => a.comandante);
+  const emUso = lista.find((a) => a.emUso)?.id ?? '';
+  const [novo, setNovo] = useState('');
+  const [mensagem, setMensagem] = useState('');
+
+  async function escolher(id: string) {
+    setMensagem('');
+    try {
+      await usarAssinaturaChefe(db, lista, id);
+      setMensagem('Salvo.');
+    } catch (falha) {
+      setMensagem(motivo(falha));
+    }
+  }
+
+  async function criar(e: FormEvent) {
+    e.preventDefault();
+    const nome = novo.trim();
+    if (!nome) return;
+    if (lista.some((a) => a.id === idComandante(nome))) {
+      setMensagem('Já existe um comandante com esse nome.');
+      return;
+    }
+    try {
+      await salvarComandante(db, idComandante(nome), { nome, re: '', nomeCompleto: '', posto: '' });
+      setNovo('');
+      setMensagem('');
+    } catch (falha) {
+      setMensagem(motivo(falha));
+    }
+  }
+
+  return (
+    <div className="cartao comandante-em-uso">
+      <h3>Comandante que assina os e-mails</h3>
+      <Campo rotulo="Assinatura em uso">
+        <select value={emUso} onChange={(e) => void escolher(e.target.value)} aria-label="Assinatura em uso">
+          <option value="">Capitão (chefe da seção)</option>
+          {comandantes.map((c) => (
+            <option key={c.id} value={c.id} disabled={!c.nomeCompleto.trim() || !c.posto.trim()}>
+              {c.nome}
+              {!c.nomeCompleto.trim() || !c.posto.trim() ? ' (preencha antes)' : ''}
+            </option>
+          ))}
+        </select>
+      </Campo>
+      <p className="pendente-detalhe">Quando o Capitão não estiver, cadastre o comandante substituto abaixo e escolha-o aqui. Para voltar, escolha "Capitão".</p>
+      <form onSubmit={criar} noValidate className="linha-re">
+        <Campo rotulo="Novo comandante (nome curto)">
+          <input type="text" value={novo} placeholder="ex.: Maj Silva" onChange={(e) => setNovo(e.target.value)} />
+        </Campo>
+        <button className="botao secundario" type="submit" disabled={!novo.trim()}>
+          + Criar assinatura
+        </button>
+      </form>
+      {mensagem && <span className={mensagem === 'Salvo.' ? 'mensagem aviso' : 'mensagem erro'}>{mensagem}</span>}
+      {comandantes.length > 0 && (
+        <ul className="lista-assinaturas">
+          {comandantes.map((c) => (
+            <LinhaAssinatura key={c.id} db={db} nome={c.nome} atual={c} comandante />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function LinhaAssinatura({ db, nome, atual, comandante = false }: { db: Firestore; nome: string; atual?: Assinatura; comandante?: boolean }) {
+  const [dados, setDados] = useState<DadosAssinatura>({ nome, re: '', nomeCompleto: '', posto: '', cargo: '' });
   const [erros, setErros] = useState<Partial<Record<keyof DadosAssinatura, string>>>({});
   const [mensagem, setMensagem] = useState('');
   const [salvando, setSalvando] = useState(false);
@@ -579,7 +649,7 @@ function LinhaAssinatura({ db, nome, atual }: { db: Firestore; nome: string; atu
 
   // O que está salvo vem para o formulário (e quando outra tela salvar).
   useEffect(() => {
-    if (atual) setDados({ nome, re: atual.re ?? '', nomeCompleto: atual.nomeCompleto ?? '', posto: atual.posto ?? '' });
+    if (atual) setDados({ nome, re: atual.re ?? '', nomeCompleto: atual.nomeCompleto ?? '', posto: atual.posto ?? '', cargo: atual.cargo ?? '' });
   }, [atual, nome]);
 
   // Prévia da assinatura conforme digita.
@@ -623,7 +693,8 @@ function LinhaAssinatura({ db, nome, atual }: { db: Firestore; nome: string; atu
     if (Object.keys(encontrados).length > 0) return;
     setSalvando(true);
     try {
-      await salvarAssinatura(db, idAssinatura(nome), dados);
+      if (comandante && atual) await salvarComandante(db, atual.id, dados);
+      else await salvarAssinatura(db, idAssinatura(nome), dados);
       setMensagem('Salvo.');
     } catch (falha) {
       setMensagem(motivo(falha));
@@ -631,7 +702,17 @@ function LinhaAssinatura({ db, nome, atual }: { db: Firestore; nome: string; atu
     setSalvando(false);
   }
 
-  const cargo = cargoDoPosto(dados.posto);
+  async function excluir() {
+    if (!atual || !window.confirm(`Excluir a assinatura de ${nome}?`)) return;
+    try {
+      if (atual.emUso) await usarAssinaturaChefe(db, [atual], '');
+      await excluirComandante(db, atual.id);
+    } catch (falha) {
+      setMensagem(motivo(falha));
+    }
+  }
+
+  const cargo = dados.cargo?.trim() || cargoDoPosto(dados.posto);
   return (
     <li className="cartao assinatura-item">
       <form onSubmit={salvar} noValidate className="form-assinatura">
@@ -650,12 +731,23 @@ function LinhaAssinatura({ db, nome, atual }: { db: Firestore; nome: string; atu
         <Campo rotulo="Posto/graduação" obrigatorio erro={erros.posto}>
           <input type="text" value={dados.posto} placeholder="ex.: SD PM - 1C" onChange={(e) => mudar('posto', e.target.value)} />
         </Campo>
-        <span className="pendente-detalhe">Cargo: {cargo || '— (só o posto aparece)'}</span>
+        {comandante ? (
+          <Campo rotulo="Cargo (opcional)">
+            <input type="text" value={dados.cargo ?? ''} placeholder={cargoDoPosto(dados.posto) || 'ex.: Comandante'} onChange={(e) => mudar('cargo', e.target.value)} />
+          </Campo>
+        ) : (
+          <span className="pendente-detalhe">Cargo: {cargo || '— (só o posto aparece)'}</span>
+        )}
         {imagem && <img className="assinatura-imagem" src={imagem} alt={`Assinatura de ${nome}`} />}
         <div className="acoes-assinatura">
           <button className="botao" type="submit" disabled={salvando}>
             {salvando ? 'Salvando…' : 'Salvar'}
           </button>
+          {comandante && (
+            <button className="botao secundario" type="button" onClick={() => void excluir()}>
+              Excluir
+            </button>
+          )}
           {mensagem && <span className={mensagem === 'Salvo.' ? 'mensagem aviso' : 'mensagem erro'}>{mensagem}</span>}
         </div>
       </form>

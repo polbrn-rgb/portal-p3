@@ -99,6 +99,12 @@ describe('HTML do e-mail', () => {
     expect([...posicoes].sort((a, b) => a - b)).toEqual(posicoes);
   });
 
+  test('toda linha (Shift+Enter) sai com recuo de parágrafo', () => {
+    const h = montarHtmlEmail({ data: '2026-11-04', numeroMensagem: '1', ao: 'Ao', assunto: 'A', corpo: 'Linha um.\nLinha dois.\n\nOutro bloco.' }, { chefe: '', transmissor: '' });
+    for (const t of ['Linha um.', 'Linha dois.', 'Outro bloco.']) expect(h).toMatch(new RegExp(`<p style="[^"]*text-indent:48px;[^"]*">${t}</p>`));
+    expect(h).not.toContain('<br>');
+  });
+
   test('texto da P/3 não vira HTML (escapado)', () => {
     expect(html).not.toContain('<teste>');
   });
@@ -123,6 +129,16 @@ describe('assinaturas', () => {
     const a = (nome: string, posto: string) => ({ id: nome, nome, re: '', nomeCompleto: `${nome} completo`, posto });
     expect(assinaturaChefe([a('Sd Priscila', 'SD PM - 1C'), a('Cap Filipi', 'Cap PM')])?.nome).toBe('Cap Filipi');
     expect(assinaturaChefe([a('Sd Priscila', 'SD PM - 1C')])).toBeUndefined();
+  });
+
+  test('comandante em uso substitui o Capitão; sem marcação volta para o Capitão', () => {
+    const a = (nome: string, posto: string, extra = {}) => ({ id: nome, nome, re: '', nomeCompleto: `${nome} completo`, posto, ...extra });
+    const cap = a('Cap Filipi', 'Cap PM');
+    const maj = a('Maj Silva', 'Maj PM', { comandante: true, emUso: true });
+    expect(assinaturaChefe([cap, maj])?.nome).toBe('Maj Silva');
+    expect(assinaturaChefe([cap, { ...maj, emUso: false }])?.nome).toBe('Cap Filipi');
+    expect(assinaturaChefe([cap, { ...maj, nomeCompleto: '' }])?.nome).toBe('Cap Filipi');
+    expect(linhaCargo('Maj PM', 'Comandante')).toBe('Maj PM - Comandante');
   });
 
   test('nome completo e posto obrigatórios', () => {
