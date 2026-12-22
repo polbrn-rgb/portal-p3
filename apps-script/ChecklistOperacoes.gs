@@ -101,7 +101,7 @@ function gravarResultados_() {
       Object.keys(res.valores || {}).forEach(function (linha) {
         aba.getRange(Number(linha), col).setValue(Number(res.valores[linha]));
       });
-      gravarCampos_('resultados/' + r.id, { gravado: true, gravadoEm: new Date().toISOString(), erro: '' });
+      marcarGravado_('resultados', r);
     } catch (e) {
       // Fica "não gravado" para tentar de novo; o erro aparece para a Sala.
       gravarCampos_('resultados/' + r.id, { erro: e.message });

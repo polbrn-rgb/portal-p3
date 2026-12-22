@@ -15,13 +15,16 @@ function numeroDaEscolta(d) {
 
 /**
  * Índice (em "valores", linhas a partir da 4, colunas A a I) onde gravar: a linha desta demanda, se já foi gravada
- * (a rodada caiu antes de avisar o portal), ou a seguinte à última preenchida de C a I.
+ * (a rodada caiu antes de avisar o portal), ou a seguinte à última preenchida de C a I. O número sozinho não basta: de 2027 em diante cada tipo de saída tem o seu
+ * 001, então confere também o nome e a data da escolta (na dúvida, linha nova: nunca grava por cima de outra).
  */
-function linhaDaEscolta(valores, numero) {
-  var dela = new RegExp('-\\s*' + numero + '\\s*$');
+function linhaDaEscolta(valores, d) {
+  var dela = new RegExp('(^|-)\\s*' + numeroDaEscolta(d) + '\\s*$');
+  var nome = String(d.escolta.nome).trim();
+  var data = dataDaEscolta_(d.escolta.data).getTime();
   var ultima = -1;
   for (var i = 0; i < valores.length; i++) {
-    if (dela.test(String(valores[i][8] || ''))) return i;
+    if (dela.test(String(valores[i][8] || '')) && String(valores[i][2]).trim() === nome && new Date(valores[i][4]).getTime() === data) return i;
     if (valores[i].slice(2, 9).some(function (x) { return String(x).trim() !== ''; })) ultima = i;
   }
   return ultima + 1;
@@ -57,7 +60,7 @@ function processarEscoltas_() {
   lista.forEach(function (doc) {
     try {
       var valores = aba.getRange(4, 1, Math.max(aba.getLastRow() - 3, 1), 9).getValues();
-      var i = linhaDaEscolta(valores, numeroDaEscolta(doc.dados));
+      var i = linhaDaEscolta(valores, doc.dados);
       aba.getRange(4 + i, 1, 1, 9).setValues([valoresDaEscolta(doc.dados, (valores[i] || [])[0], i)]);
       gravarCampos_('demandas/' + doc.id, { escoltaPendente: false, escoltaLinha: 4 + i, escoltaErro: '' });
     } catch (err) {

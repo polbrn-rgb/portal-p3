@@ -84,7 +84,7 @@ function consultar_(colecao, campo, valor, limite) {
   return r.json
     .filter(function (x) { return x.document; })
     .map(function (x) {
-      return { nome: x.document.name, id: x.document.name.split('/').pop(), dados: camposParaJs(x.document.fields) };
+      return { nome: x.document.name, id: x.document.name.split('/').pop(), atualizadoEm: x.document.updateTime, dados: camposParaJs(x.document.fields) };
     });
 }
 
@@ -100,6 +100,19 @@ function gravarCampos_(caminho, obj) {
   var mascara = Object.keys(obj).map(function (k) { return 'updateMask.fieldPaths=' + encodeURIComponent(k); }).join('&');
   var r = firestore_('patch', caminhoDocs_() + '/' + caminho + '?' + mascara, { fields: jsParaValor(obj).mapValue.fields });
   if (r.status !== 200) throw new Error('Firestore ' + r.status + ': ' + JSON.stringify(r.json));
+}
+
+/**
+ * Marca como gravado na planilha só se o documento não mudou desde que o motor leu (lido = item do consultar_).
+ * Corrigido no meio da gravação: fica como está (gravado = false) e a próxima rodada leva o valor novo.
+ */
+function marcarGravado_(colecao, lido) {
+  var campos = { gravado: true, gravadoEm: new Date().toISOString(), erro: '' };
+  var mascara = Object.keys(campos).map(function (k) { return 'updateMask.fieldPaths=' + k; }).join('&');
+  var r = firestore_('patch', caminhoDocs_() + '/' + colecao + '/' + lido.id + '?' + mascara + '&currentDocument.updateTime=' + encodeURIComponent(lido.atualizadoEm),
+    { fields: jsParaValor(campos).mapValue.fields });
+  var mudou = r.status === 404 || (r.json.error && r.json.error.status === 'FAILED_PRECONDITION');
+  if (r.status !== 200 && !mudou) throw new Error('Firestore ' + r.status + ': ' + JSON.stringify(r.json));
 }
 
 /** Grava só alguns campos de um mapa (ex.: planilha.id), sem apagar os outros (planilha.status). */

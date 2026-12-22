@@ -191,7 +191,7 @@ function gravarRespostaEap_(r) {
     } catch (e) {
       // J1 sem caixa de seleção: a assinatura em H3 basta.
     }
-    gravarCampos_('eapRespostas/' + r.id, { gravado: true, gravadoEm: new Date().toISOString(), erro: '' });
+    marcarGravado_('eapRespostas', r);
   } catch (e) {
     gravarCampos_('eapRespostas/' + r.id, { erro: e.message });
   }

@@ -21,8 +21,9 @@ function montar(
   const apagados: string[] = [];
   const ctx = {
     console: { error: () => undefined },
-    consultar_: () => fila,
+    consultar_: (_c: string, _campo: string, status: string) => fila.filter((e) => e.dados.status === status),
     gravarCampos_: (caminho: string, campos: Record<string, unknown>) => gravacoes.push({ caminho, campos }),
+    PropertiesService: { getScriptProperties: () => ({ setProperty: () => undefined, deleteProperty: () => undefined }) },
     CONFIG_P3: { NOME_PORTAL: 'P/3 - 8º BPM/M' },
     obterDoc_: (caminho: string) => {
       const [, id, sub] = caminho.split('/');

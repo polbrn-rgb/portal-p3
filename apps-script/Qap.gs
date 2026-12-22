@@ -65,23 +65,27 @@ function pastaQap_() {
 }
 
 function processarQap_() {
+  acertarEnviosParados_('qapEnvios');
   consultar_('qapEnvios', 'status', 'pedido', 3).forEach(function (e) {
     gravarCampos_('qapEnvios/' + e.id, { status: 'enviando' });
+    var url = '';
     try {
       var d = e.dados;
       if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d.dia)) || d.dia !== e.id) throw new Error('Dia inválido.');
       var ss = planilhaQapDoMes_(d.dia.slice(0, 7));
       preencherAbaQap_(ss, d);
       SpreadsheetApp.flush();
+      url = ss.getUrl();
       var anexo = anexoEmail_({ tipo: 'planilha', id: ss.getId(), nome: ss.getName() });
       GmailApp.sendEmail(EMAILS_QAP.join(','), String(d.assunto || '').slice(0, 200), String(d.corpo || '').slice(0, 5000), {
         name: 'Sala de Operações - 8º BPM/M',
         attachments: [anexo]
       });
-      gravarCampos_('qapEnvios/' + e.id, { status: 'enviado', enviadoEm: new Date().toISOString(), planilhaUrl: ss.getUrl(), erro: '' });
     } catch (err) {
       gravarCampos_('qapEnvios/' + e.id, { status: 'erro', erro: err.message });
+      return;
     }
+    marcarEnviado_('qapEnvios', e.id, { status: 'enviado', enviadoEm: new Date().toISOString(), planilhaUrl: url, erro: '' });
   });
 }
 

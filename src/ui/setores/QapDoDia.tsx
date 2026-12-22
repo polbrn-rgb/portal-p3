@@ -171,7 +171,7 @@ export function QapDoDia() {
                 </>
               )}
               {ocupadoMotor && '⏳ Preenchendo a planilha e enviando o e-mail…'}
-              {st.status === 'erro' && `❌ Não foi enviado: ${st.erro ?? 'erro no motor'}. Corrija e envie de novo.`}
+              {st.status === 'erro' && `❌ Erro no envio: ${st.erro ?? 'erro no motor'}. Corrija e envie de novo.`}
             </p>
           )}
 
