@@ -59,6 +59,88 @@ function lerBloqueados_() {
   return d && Array.isArray(d.itens) ? d.itens : [];
 }
 
+// ---------- Remetente desbloqueado: traz o que chegou enquanto estava bloqueado ----------
+
+var DIAS_DESBLOQUEADO = 30;
+var LOTE_DESBLOQUEADOS = 20; // remetentes por busca (a busca do Gmail tem limite de tamanho)
+var TEMPO_DESBLOQUEADOS_MS = 90 * 1000; // por rodada; o que faltar continua na próxima
+var TENTATIVAS_DESBLOQUEADOS = 5;
+
+/**
+ * Ao desbloquear, o portal anota o remetente em config/emailsBloqueados.liberados. Enquanto estava bloqueado, a busca
+ * normal passou direto pelos e-mails dele e não volta atrás: aqui o motor relê os últimos 30 dias só desse remetente
+ * (inclusive os encaminhados pela funcional). O que já está no portal não entra de novo (id fixo).
+ * Terminou: tira da lista de liberados. Não deu tempo: guarda onde parou e continua na próxima rodada.
+ */
+function importarDesbloqueados_() {
+  var caminho = caminhoDocs_() + '/config/emailsBloqueados';
+  var lido = firestore_('get', caminho);
+  if (lido.status === 404) return 0;
+  if (lido.status !== 200) throw new Error('Firestore ' + lido.status + ': ' + JSON.stringify(lido.json));
+  var d = camposParaJs(lido.json.fields);
+  var liberados = Array.isArray(d.liberados) ? d.liberados : [];
+  if (!liberados.length) return 0;
+  var bloqueados = Array.isArray(d.itens) ? d.itens : [];
+  var lote = liberados.slice(0, LOTE_DESBLOQUEADOS);
+
+  var props = PropertiesService.getScriptProperties();
+  var parada = JSON.parse(props.getProperty('DESBLOQUEADOS_PARADA') || '{}');
+  if (parada.versao !== lido.json.updateTime) parada = { versao: lido.json.updateTime, posicao: 0, tentativas: 0 };
+
+  var comeco = Date.now();
+  var desde = comeco - DIAS_DESBLOQUEADO * 24 * 3600 * 1000;
+  var busca = buscaDosDesbloqueados(lote, CONFIG_P3.EMAIL_FUNCIONAL, desde);
+  var etiqueta = GmailApp.getUserLabelByName(CONFIG_P3.ETIQUETA_GMAIL) || GmailApp.createLabel(CONFIG_P3.ETIQUETA_GMAIL);
+  var posicao = parada.posicao;
+  var primeiroErro = -1;
+  var erros = [];
+  var novos = 0;
+  var acabou = false;
+  var semTempo = false;
+  while (!acabou && !semTempo) {
+    var conversas = GmailApp.search(busca, posicao, 50);
+    for (var i = 0; i < conversas.length && !semTempo; i++) {
+      var trouxe = false;
+      conversas[i].getMessages().forEach(function (msg) {
+        if (msg.getDate().getTime() < desde) return;
+        try {
+          var corpo = msg.getPlainBody();
+          if (!emailBloqueado(remetentesDoEmail(msg.getFrom(), corpo, CONFIG_P3.EMAIL_FUNCIONAL), lote)) return;
+          var entrada = entradaDoEmail(msg.getFrom(), corpo, CONFIG_P3, bloqueados);
+          if (entrada === 'ignorar' || (entrada === 'encaminhado' && ehCopiaDoPortal_(msg))) return;
+          if (importarEmail_(msg, conversas[i], corpo, entrada === 'direto' ? msg.getFrom() : '')) novos++;
+          trouxe = true;
+        } catch (e) {
+          erros.push(msg.getSubject() + ': ' + e.message);
+          if (primeiroErro < 0) primeiroErro = posicao;
+        }
+      });
+      if (trouxe) conversas[i].addLabel(etiqueta);
+      posicao++;
+      semTempo = Date.now() - comeco > TEMPO_DESBLOQUEADOS_MS;
+    }
+    acabou = !semTempo && conversas.length < 50;
+  }
+
+  // Com erro, volta para a conversa que falhou; um e-mail que falha sempre não prende o motor para sempre.
+  if (erros.length && parada.tentativas + 1 < TENTATIVAS_DESBLOQUEADOS) {
+    props.setProperty('DESBLOQUEADOS_PARADA', JSON.stringify({ versao: parada.versao, posicao: primeiroErro, tentativas: parada.tentativas + 1 }));
+    throw new Error(erros.join(' | '));
+  }
+  if (acabou) {
+    // Só grava se a lista não mudou enquanto lia (alguém desbloqueou outro): nesse caso a próxima rodada confere de novo.
+    var r = firestore_('patch', caminho + '?updateMask.fieldPaths=liberados&currentDocument.updateTime=' + encodeURIComponent(lido.json.updateTime),
+      { fields: jsParaValor({ liberados: liberados.slice(lote.length) }).mapValue.fields });
+    var mudou = r.json.error && r.json.error.status === 'FAILED_PRECONDITION';
+    if (r.status !== 200 && !mudou) throw new Error('Firestore ' + r.status + ': ' + JSON.stringify(r.json));
+    props.deleteProperty('DESBLOQUEADOS_PARADA');
+  } else {
+    props.setProperty('DESBLOQUEADOS_PARADA', JSON.stringify({ versao: parada.versao, posicao: posicao, tentativas: 0 }));
+  }
+  if (erros.length) throw new Error('Desistiu depois de ' + TENTATIVAS_DESBLOQUEADOS + ' tentativas: ' + erros.join(' | '));
+  return novos;
+}
+
 /** Cópia de e-mail que o próprio Gmail da P/3 mandou para a funcional (não volta para as pendentes). */
 function ehCopiaDoPortal_(msg) {
   var r = copiaDoPortal(msg.getPlainBody(), CONFIG_P3.EMAIL_PORTAL, CONFIG_P3.NOME_PORTAL);

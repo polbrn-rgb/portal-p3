@@ -17,7 +17,7 @@ import {
 import type { DadosDemanda } from '../domain/demanda';
 import { hojeISO } from '../domain/datas';
 import { contatosDe, normalizarContato, type ContatoEmail } from '../domain/contatoEmail';
-import { bloqueadosDe } from '../domain/emailBloqueado';
+import { bloqueadosDe, liberadosDepois } from '../domain/emailBloqueado';
 import { aplicarModelo, assuntoDoEmail, limitarAssunto, modelosDe, trocarNumeroProvisorio, type ModeloEmail, type ModoEmail } from '../domain/modeloEmail';
 import {
   CID_CHEFE,
@@ -286,7 +286,8 @@ export async function alterarEmailsBloqueados(db: Firestore, mudar: (atual: stri
   const ref = doc(db, 'config', 'emailsBloqueados');
   await runTransaction(db, async (tx) => {
     const s = await tx.get(ref);
-    const itens = bloqueadosDe({ itens: mudar(bloqueadosDe(s.exists() ? s.data() : undefined)) });
-    tx.set(ref, { itens, atualizadoEm: serverTimestamp() });
+    const dados = s.exists() ? s.data() : undefined;
+    const itens = bloqueadosDe({ itens: mudar(bloqueadosDe(dados)) });
+    tx.set(ref, { itens, liberados: liberadosDepois(dados, itens), atualizadoEm: serverTimestamp() });
   });
 }

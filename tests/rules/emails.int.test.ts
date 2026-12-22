@@ -251,6 +251,13 @@ describe('E-mails bloqueados', () => {
   test('só o Administrador grava; a P/3 não muda; a Cia nem lê', async () => {
     await alterarEmailsBloqueados(admin, (l) => [...l, ' Spam@Loja.com ', '@ofertas.com']);
     expect((await getDoc(doc(admin, 'config', 'emailsBloqueados'))).data()?.itens).toEqual(['@ofertas.com', 'spam@loja.com']);
+    // Desbloqueado fica anotado para o motor reler; bloqueado de novo, sai.
+    const liberados = async () => (await getDoc(doc(admin, 'config', 'emailsBloqueados'))).data()?.liberados;
+    expect(await liberados()).toEqual([]);
+    await alterarEmailsBloqueados(admin, (l) => l.filter((x) => x !== 'spam@loja.com'));
+    expect(await liberados()).toEqual(['spam@loja.com']);
+    await alterarEmailsBloqueados(admin, () => ['spam@loja.com']);
+    expect(await liberados()).toEqual(['@ofertas.com']);
     await assertFails(alterarEmailsBloqueados(p3, () => []));
     await assertFails(setDoc(doc(p3, 'config', 'emailsBloqueados'), { itens: [] }));
     await assertFails(getDoc(doc(como('conta-1cia-b', { perfil: 'unidade', unidade: '1cia' }), 'config', 'emailsBloqueados')));

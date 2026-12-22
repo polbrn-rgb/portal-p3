@@ -13,6 +13,15 @@ export function bloqueadosDe(dados: unknown): string[] {
   return [...new Set(itens.filter((x): x is string => typeof x === 'string' && x.trim() !== '').map((x) => x.trim().toLowerCase()))].sort();
 }
 
+/**
+ * Desbloqueados que o motor ainda vai reler (os e-mails que chegaram durante o bloqueio): os que já esperavam mais os
+ * que acabaram de sair da lista. Quem foi bloqueado de novo sai.
+ */
+export function liberadosDepois(dados: unknown, depois: readonly string[]): string[] {
+  const esperando = bloqueadosDe({ itens: (dados as { liberados?: unknown } | undefined)?.liberados });
+  return bloqueadosDe({ itens: [...esperando, ...bloqueadosDe(dados)] }).filter((x) => !depois.includes(x));
+}
+
 /** Endereço inteiro ou domínio começando com @ (ex.: @gmail.com). */
 export function bloqueioValido(item: string): boolean {
   return item.startsWith('@') ? emailValido(`x${item}`) : emailValido(item);

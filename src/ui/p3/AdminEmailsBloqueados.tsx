@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import type { Firestore } from 'firebase/firestore';
 import { alterarEmailsBloqueados, observarEmailsBloqueados } from '../../data/emails';
 import { novosBloqueios } from '../../domain/emailBloqueado';
+import { cutucarMotor } from '../../lib/motor';
 import { useAoVivo } from '../../lib/useAoVivo';
 import { Campo } from '../Campo';
 
@@ -39,9 +40,10 @@ export function AdminEmailsBloqueados({ db }: { db: Firestore }) {
   }
 
   async function desbloquear(item: string) {
-    if (!window.confirm(`Desbloquear ${item}? Os próximos e-mails voltam a entrar nas Demandas Pendentes.`)) return;
+    if (!window.confirm(`Desbloquear ${item}? Os e-mails dele dos últimos 30 dias e os próximos entram nas Demandas Pendentes.`)) return;
     setErro('');
-    await gravar((atual) => atual.filter((x) => x !== item), 'E-mail desbloqueado.');
+    const aviso = 'E-mail desbloqueado. Os e-mails dos últimos 30 dias voltam para as Demandas Pendentes em alguns minutos.';
+    if (await gravar((atual) => atual.filter((x) => x !== item), aviso)) cutucarMotor();
   }
 
   return (
@@ -51,6 +53,7 @@ export function AdminEmailsBloqueados({ db }: { db: Firestore }) {
         <p className="pendente-detalhe">
           Todo e-mail que chega no Gmail do portal entra nas Demandas Pendentes, menos os destes remetentes. Vale o endereço
           inteiro (fulano@exemplo.com) ou o domínio todo (@exemplo.com). Bloquear não apaga o que já entrou.
+          Ao desbloquear, voltam os e-mails dos últimos 30 dias que ficaram de fora.
         </p>
         <form className="form-atalho-email form-contato" onSubmit={bloquear} noValidate aria-label="Bloquear e-mail">
           <Campo rotulo="E-mail ou domínio" obrigatorio erro={erro}>

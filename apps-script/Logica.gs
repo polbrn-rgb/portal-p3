@@ -160,6 +160,19 @@ function entradaDoEmail(de, corpo, cfg, bloqueados) {
   return emailBloqueado([enderecoNoTexto(remetenteOriginal(corpo))], bloqueados) ? 'ignorar' : 'encaminhado';
 }
 
+/** Quem o bloqueio confere: quem mandou e, no encaminhado pela funcional, quem mandou o original. */
+function remetentesDoEmail(de, corpo, funcional) {
+  var lista = [enderecoEmail(de)];
+  if (ehDoFuncional(de, funcional)) lista.push(enderecoNoTexto(remetenteOriginal(corpo)));
+  return lista;
+}
+
+/** Busca do Gmail para reler os desbloqueados: os e-mails deles e os encaminhados pela funcional (confere o "De:" depois). */
+function buscaDosDesbloqueados(itens, funcional, desdeMs) {
+  var de = itens.map(function (x) { return x.replace(/^@/, ''); }).concat([funcional]);
+  return 'from:(' + de.join(' OR ') + ') after:' + Math.floor(desdeMs / 1000) + ' -in:trash -in:spam';
+}
+
 /** Tira "ENC:", "Fwd:", "FW:" e "TR:" do começo do assunto. */
 function limparAssunto(assunto) {
   var a = String(assunto || '').replace(/^\s*((enc|fwd?|tr)\s*:\s*)+/i, '').trim();

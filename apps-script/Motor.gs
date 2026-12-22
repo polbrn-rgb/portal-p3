@@ -336,6 +336,7 @@ function rodarMotor_(esperaMs, opcoes) {
     };
 
     etapa('E-mails', importarEmails_);
+    etapa('E-mails desbloqueados', importarDesbloqueados_);
     // Busca uma fila maior que a rodada e põe por último as que já deram erro: um erro que se repete
     // (ex.: limite do Google de apagar eventos) não trava as outras. Cada demanda no máximo 1 vez por rodada.
     var processadas = etapa('Demandas', function () {
