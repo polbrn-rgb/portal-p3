@@ -67,6 +67,7 @@ vira um item na aba **Demandas Pendentes** do portal, com assunto, quem mandou, 
   Google, falhas do motor, e-mail que voltou);
 - os remetentes bloqueados na aba **Administrador → E-mails bloqueados** do portal (endereço inteiro ou `@dominio`
   para o domínio todo; vale também para quem mandou o original de um e-mail encaminhado pela funcional).
+  Ao **desbloquear**, os e-mails desse remetente dos últimos 30 dias que não tinham entrado voltam para a aba.
 
 Nos e-mails **encaminhados pela caixa funcional** (`EMAIL_FUNCIONAL`, hoje `8bpmmp3@policiamilitar.sp.gov.br`), "quem
 mandou" é o "De:" do texto encaminhado.

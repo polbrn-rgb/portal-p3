@@ -315,13 +315,13 @@ test('Administrador bloqueia e desbloqueia remetentes das Demandas Pendentes', a
   await bloqueio.getByRole('button', { name: 'Bloquear', exact: true }).click();
   await expect(bloqueio.getByText('Este e-mail já está bloqueado.')).toBeVisible();
 
-  // Desbloquear (limpa o que o teste criou).
+  // Desbloquear (limpa o que o teste criou); o motor recebe a lista do que reler.
   for (const item of [a, dominio]) {
     page.once('dialog', (d) => void d.accept());
     await bloqueio.locator('.item-contato', { hasText: item }).getByRole('button', { name: 'Desbloquear' }).click();
     await expect(bloqueio.locator('.item-contato', { hasText: item })).toHaveCount(0);
   }
-  await expect(bloqueio.getByRole('status')).toHaveText('E-mail desbloqueado.');
+  await expect(bloqueio.getByRole('status')).toContainText('E-mail desbloqueado.');
 });
 
 test('texto do e-mail: negrito, itálico, sublinhado e cor (botões funcionam no toque) e saem no e-mail enviado', async ({ page }, info) => {
