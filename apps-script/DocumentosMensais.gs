@@ -36,7 +36,7 @@ function processarDocsMensais_() {
       var doc = docs[en.docId];
       if (doc && doc.direto) {
         // Preenchido direto na aba da Cia: o envio é só a confirmação; nada a gravar.
-        gravarCampos_('docsMensais/' + envio.id, { gravado: true, gravadoEm: new Date().toISOString(), erro: '' });
+        marcarGravado_('docsMensais', envio);
         return;
       }
       if (!doc || !doc.celulas) throw new Error('documento sem configuração no portal');
@@ -48,7 +48,7 @@ function processarDocsMensais_() {
       e.mesRef = en.mesRef;
       estados[en.docId] = e;
       gravarCampos_('estadoDocsMensais/' + en.docId, { mesRef: en.mesRef, arquivados: e.arquivados || {} });
-      gravarCampos_('docsMensais/' + envio.id, { gravado: true, gravadoEm: new Date().toISOString(), erro: '' });
+      marcarGravado_('docsMensais', envio);
     } catch (err) {
       gravarCampos_('docsMensais/' + envio.id, { erro: err.message, erroEm: new Date().toISOString() });
     }

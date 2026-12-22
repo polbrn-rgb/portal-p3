@@ -6,41 +6,82 @@
 // (cid:assinaturaChefe e cid:assinaturaTransmissor) e os anexos. Marca "enviando" antes de mandar:
 // se o Apps Script cair no meio, o e-mail não sai duas vezes.
 
+/**
+ * Depois que o e-mail saiu: anota nas propriedades do script e grava no banco. Banco fora do ar não vira "erro" (quem
+ * reenviasse duplicaria): fica "enviando" e a próxima rodada acerta pela anotação. true = gravou.
+ */
+function marcarEnviado_(colecao, id, campos) {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var chave = 'ENVIADO_' + colecao + '_' + id;
+    props.setProperty(chave, JSON.stringify(campos));
+    gravarCampos_(colecao + '/' + id, campos);
+    props.deleteProperty(chave);
+    return true;
+  } catch (e) {
+    console.error('Enviado, mas sem gravar no banco (' + colecao + '/' + id + '): ' + e.message);
+    return false;
+  }
+}
+
+/**
+ * Pedidos parados em "enviando": só uma rodada roda por vez, então quem está assim no começo dela é de uma que caiu.
+ * Com a anotação do marcarEnviado_ o e-mail saiu: vira "enviado". Sem ela não dá para saber: vira "erro", e a pessoa
+ * confere antes de enviar de novo. aoConcluir(pedido): o que faltou fazer depois do envio.
+ */
+function acertarEnviosParados_(colecao, aoConcluir) {
+  consultar_(colecao, 'status', 'enviando', 10).forEach(function (e) {
+    var props = PropertiesService.getScriptProperties();
+    var chave = 'ENVIADO_' + colecao + '_' + e.id;
+    var enviado = props.getProperty(chave);
+    gravarCampos_(colecao + '/' + e.id, enviado ? JSON.parse(enviado) : {
+      status: 'erro', erro: 'o envio parou no meio e o e-mail pode ter saído. Confira nos Enviados do Gmail da P/3 antes de enviar de novo'
+    });
+    props.deleteProperty(chave);
+    if (enviado && aoConcluir) aoConcluir(e);
+  });
+}
+
 function processarEmails_() {
+  acertarEnviosParados_('emails', concluirEmail_);
   consultar_('emails', 'status', 'pedido', 10).forEach(function (e) {
     gravarCampos_('emails/' + e.id, { status: 'enviando' });
-    var pdfs = [];
+    var threadId = '';
     try {
-      var envio = enviarEmailPortal_(e.dados);
-      pdfs = envio.pdfs;
-      // gmailThreadId: quando alguém responder, a importação (Pendentes.gs) liga a resposta a esta demanda.
-      var ok = { status: 'enviado', enviadoEm: new Date().toISOString(), erro: '' };
-      if (envio.threadId) ok.gmailThreadId = envio.threadId;
-      gravarCampos_('emails/' + e.id, ok);
+      threadId = enviarEmailPortal_(e.dados);
     } catch (err) {
       gravarCampos_('emails/' + e.id, { status: 'erro', erro: err.message });
       return;
     }
-    // Mensagem enviada: a MSG ELETRÔNICA do atalho (EAP) fica finalizada no Numerador e o PDF enviado sai do banco.
-    // E-mail feito pelo Numerador não conclui a demanda: ela segue o fluxo normal.
-    if (e.dados.atalho !== 'numerador') {
-      try {
-        gravarCampos_('demandas/' + e.dados.demandaNumero, { status: 'concluido' });
-      } catch (err2) {
-        console.error('E-mail ' + e.id + ' (finalizar demanda): ' + err2.message);
-      }
-    }
-    pdfs.forEach(function (a) {
-      try {
-        apagarArquivo_(a);
-      } catch (err3) {
-        console.error('E-mail ' + e.id + ' (apagar PDF): ' + err3.message);
-      }
-    });
+    // gmailThreadId: quando alguém responder, a importação (Pendentes.gs) liga a resposta a esta demanda.
+    var ok = { status: 'enviado', enviadoEm: new Date().toISOString(), erro: '' };
+    if (threadId) ok.gmailThreadId = threadId;
+    if (marcarEnviado_('emails', e.id, ok)) concluirEmail_(e);
   });
 }
 
-/** Envia e devolve { pdfs: ids dos anexos do banco (para apagar depois), threadId: conversa no Gmail ('' se não achou) }. */
+/**
+ * Mensagem enviada: a MSG ELETRÔNICA do atalho (EAP) fica finalizada no Numerador e o PDF enviado sai do banco.
+ * E-mail feito pelo Numerador não conclui a demanda: ela segue o fluxo normal.
+ */
+function concluirEmail_(e) {
+  if (e.dados.atalho !== 'numerador') {
+    try {
+      gravarCampos_('demandas/' + e.dados.demandaNumero, { status: 'concluido' });
+    } catch (err2) {
+      console.error('E-mail ' + e.id + ' (finalizar demanda): ' + err2.message);
+    }
+  }
+  (e.dados.anexos || []).filter(anexoDoBanco_).forEach(function (a) {
+    try {
+      apagarArquivo_(a.id);
+    } catch (err3) {
+      console.error('E-mail ' + e.id + ' (apagar PDF): ' + err3.message);
+    }
+  });
+}
+
+/** Envia e devolve a conversa no Gmail ('' se não achou). */
 function enviarEmailPortal_(d) {
   var imagens = d.imagens || {};
   if (!imagens.chefe || !imagens.transmissor) throw new Error('O e-mail veio sem as assinaturas. Monte de novo pelo portal.');
@@ -56,13 +97,11 @@ function enviarEmailPortal_(d) {
     attachments: anexos
   }).send();
   // O e-mail já saiu: falhar ao ler a conversa não pode virar "erro" (o reenvio duplicaria).
-  var threadId = '';
   try {
-    threadId = msg.getThread().getId();
+    return msg.getThread().getId();
   } catch (e) {
-    threadId = '';
+    return '';
   }
-  return { pdfs: (d.anexos || []).filter(anexoDoBanco_).map(function (a) { return a.id; }), threadId: threadId };
 }
 
 /** Anexo guardado no banco só até o e-mail sair ('pdf' = pedidos antigos; 'arquivo' = PDF, Word, Excel, imagem…). */

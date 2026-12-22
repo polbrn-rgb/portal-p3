@@ -22,7 +22,7 @@ function processarIcc_() {
       var aba = abaIcc_(SpreadsheetApp.openById(icc.planilha.id));
       var cel = celulasIcc(x.unidadeId, x);
       Object.keys(cel).forEach(function (c) { aba.getRange(c).setValue(cel[c]); });
-      gravarCampos_('respostasIcc/' + r.id, { gravado: true, gravadoEm: new Date().toISOString(), erro: '' });
+      marcarGravado_('respostasIcc', r);
     } catch (err) {
       gravarCampos_('respostasIcc/' + r.id, { erro: err.message, erroEm: new Date().toISOString() });
     }

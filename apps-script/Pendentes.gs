@@ -94,9 +94,9 @@ function importarEmail_(msg, conversa, corpo, remetente) {
   var resposta = respostaDeEmailEnviado_(conversa);
   if (resposta) item.respostaA = resposta;
   var r = firestore_('post', caminhoDocs_() + '/caixaEntrada?documentId=' + id, { fields: jsParaValor(item).mapValue.fields });
-  if (r.status === 409) return false;
-  if (r.status !== 200) throw new Error('Firestore ' + r.status + ': ' + JSON.stringify(r.json));
-  return true;
+  if (r.status !== 200 && r.status !== 409) throw new Error('Firestore ' + r.status + ': ' + JSON.stringify(r.json));
+  if (item.anexos.length) PropertiesService.getScriptProperties().deleteProperty('ANEXOS_' + msg.getId());
+  return r.status === 200;
 }
 
 /**
@@ -126,12 +126,18 @@ function pastaAnexos_() {
   return pasta;
 }
 
-/** Anexos vão para o Drive da P/3; o portal guarda só o nome e o link. */
+/**
+ * Anexos vão para o Drive da P/3; o portal guarda só o nome e o link. Os já salvos ficam anotados nas propriedades do
+ * script até o e-mail entrar: se a importação falhar, a próxima rodada reaproveita em vez de salvar outra cópia.
+ */
 function salvarAnexos_(msg, guardarPdfs) {
   var lista = msg.getAttachments({ includeInlineImages: false });
   if (!lista.length) return [];
   var pasta = pastaAnexos_();
-  return lista.map(function (a) {
+  var props = PropertiesService.getScriptProperties();
+  var salvos = JSON.parse(props.getProperty('ANEXOS_' + msg.getId()) || '[]');
+  return lista.map(function (a, i) {
+    if (salvos[i]) return salvos[i];
     var arquivo = pasta.createFile(a.copyBlob()).setName(a.getName());
     var anexo = { nome: a.getName(), url: arquivo.getUrl() };
     // Escolta: cópia do PDF no banco (como os PDFs de SEI), para o portal ler o ofício e escolher qual vira demanda.
@@ -142,6 +148,12 @@ function salvarAnexos_(msg, guardarPdfs) {
       } catch (e) {
         console.error('PDF ' + a.getName() + ' (cópia no banco): ' + e.message);
       }
+    }
+    salvos.push(anexo);
+    try {
+      props.setProperty('ANEXOS_' + msg.getId(), JSON.stringify(salvos));
+    } catch (e) {
+      console.error('Anexos já salvos (anotação): ' + e.message); // lista grande demais: não impede a importação
     }
     return anexo;
   });

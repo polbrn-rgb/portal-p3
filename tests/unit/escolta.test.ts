@@ -83,18 +83,30 @@ describe('motor: linha na planilha Escolta de Preso', () => {
   const ctx: Record<string, unknown> = {};
   runInNewContext(codigoDoMotor(), ctx);
   const m = ctx as {
-    linhaDaEscolta: (v: unknown[][], n: string) => number;
+    linhaDaEscolta: (v: unknown[][], d: Record<string, unknown>) => number;
     valoresDaEscolta: (d: Record<string, unknown>, controle: unknown, i: number) => unknown[];
     numeroDaEscolta: (d: Record<string, unknown>) => string;
   };
   const vazia = (c: string) => [c, 'ESCOLTA DE PRESO', '', '', '', '', '', '', ''];
-  const cheia = (c: string, resp: string) => [c, 'ESCOLTA DE PRESO', 'X', '1/26', 'd', '7h', '1ª Cia PM', 'd', resp];
+  const cheia = (c: string, resp: string) => [c, 'ESCOLTA DE PRESO', 'X', '1/26', new Date(2026, 11, 4), '7h', '1ª Cia PM', 'd', resp];
 
   test('segue de onde parou (linha meio preenchida conta) e não duplica a mesma demanda', () => {
+    const d = (numero: number) => ({ numero, escolta: { nome: 'X', data: '2026-12-04' } });
     const v = [cheia('0001', 'Haffner - 2200'), ['0002', 'ESCOLTA DE PRESO', '', '182/26', '', '', '', '', ''], vazia('0003'), vazia('0004')];
-    expect(m.linhaDaEscolta(v, '2213')).toBe(2);
-    expect(m.linhaDaEscolta([...v.slice(0, 2), cheia('0003', 'Haffner - 2213')], '2213')).toBe(2);
-    expect(m.linhaDaEscolta([], '1')).toBe(0);
+    expect(m.linhaDaEscolta(v, d(2213))).toBe(2);
+    expect(m.linhaDaEscolta([...v.slice(0, 2), cheia('0003', 'Haffner - 2213')], d(2213))).toBe(2);
+    expect(m.linhaDaEscolta([cheia('0001', '2213')], d(2213))).toBe(0); // sem responsável: só o número
+    expect(m.linhaDaEscolta([], d(1))).toBe(0);
+  });
+
+  test('2027: mesmo nº em outro tipo de saída vai para outra linha (não apaga a escolta anterior)', () => {
+    const d = (tipo: string, nome: string, data = '2027-01-06') => ({
+      numeroDocumento: `${tipo} 8BPMM-001/03/27`, dataEntrada: '2027-01-05', responsavel: 'Cb Haffner', escolta: { nome, oficio: '1/27', data, horario: '8h', cia: '2cia' },
+    });
+    const v = [m.valoresDaEscolta(d('MSG ELETRÔNICA', 'FULANO'), '', 0)];
+    expect(m.linhaDaEscolta(v, d('OFÍCIO', 'CICLANO'))).toBe(1);
+    expect(m.linhaDaEscolta(v, d('OFÍCIO', 'FULANO', '2027-01-09'))).toBe(1);
+    expect(m.linhaDaEscolta(v, d('MSG ELETRÔNICA', 'FULANO'))).toBe(0);
   });
 
   test('valores das colunas A a I', () => {
