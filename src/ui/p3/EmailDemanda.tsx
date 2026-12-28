@@ -96,7 +96,7 @@ export function EmailDemanda(p: Props) {
     (ok, erro) => (p.demanda.numero ? observarEmails(db, 'numerador', String(p.demanda.numero), ok, erro) : (ok([]), () => undefined)),
     [p.demanda.numero],
   );
-  const contatos = useContatosEmail();
+  const { contatos } = useContatosEmail();
   const [pendente, setPendente] = useState<Pendente | null>(p.pendente ?? null);
   useEffect(() => {
     if (p.pendente || !p.pendenteId?.startsWith('email_')) return;
@@ -222,7 +222,7 @@ function Compor(
   p: Props & { rascunho: RascunhoEmail; modelos: ModeloEmail[]; assinaturas: Assinatura[] },
 ) {
   const r = p.rascunho;
-  const contatos = useContatosEmail();
+  const { contatos, aviso: avisoContatos } = useContatosEmail();
   // Sempre a partir do rascunho mais novo (o desenho das assinaturas chega depois).
   const mudarRascunho = (f: (atual: RascunhoEmail) => RascunhoEmail) => p.aoMudar((a) => (a ? f(a) : a));
   const mudar = <K extends keyof DadosEmail>(k: K, v: DadosEmail[K]) => mudarRascunho((a) => ({ ...a, dados: { ...a.dados, [k]: v } }));
@@ -339,7 +339,7 @@ function Compor(
       <Campo rotulo="Para" obrigatorio erro={p.erros.para}>
         <input type="text" inputMode="email" autoComplete="off" value={r.dados.para} onChange={(e) => mudar('para', e.target.value)} />
       </Campo>
-      <EscolherContato campo="Para" valor={r.dados.para} contatos={contatos} aoEscolher={(v) => mudar('para', v)} />
+      <EscolherContato campo="Para" valor={r.dados.para} contatos={contatos} aviso={avisoContatos} aoEscolher={(v) => mudar('para', v)} />
       <Campo rotulo="Cc" erro={p.erros.cc}>
         <input type="text" inputMode="email" autoComplete="off" value={r.dados.cc} onChange={(e) => mudar('cc', e.target.value)} />
       </Campo>

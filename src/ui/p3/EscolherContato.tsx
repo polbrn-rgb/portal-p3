@@ -4,17 +4,23 @@ import { listaEmails } from '../../domain/email';
 import { db } from '../../lib/firebase';
 import { useAoVivo } from '../../lib/useAoVivo';
 
-/** E-mails cadastrados pelo Administrador (lista vazia enquanto carrega ou se não houver). */
-export function useContatosEmail(): ContatoEmail[] {
-  return useAoVivo<ContatoEmail[]>((ok, erro) => observarContatosEmail(db, ok, erro), []).valor ?? [];
+/** E-mails cadastrados pelo Administrador e, quando não há o que escolher, o motivo (vazio enquanto carrega). */
+export function useContatosEmail(): { contatos: ContatoEmail[]; aviso: string } {
+  const { valor, erro } = useAoVivo<ContatoEmail[]>(
+    (ok, falha) => observarContatosEmail(db, ok, falha),
+    [],
+    'Não foi possível carregar os e-mails cadastrados. Escreva o endereço à mão.',
+  );
+  const vazia = valor?.length === 0 ? 'Para escolher de uma lista, cadastre em Administrador → E-mails cadastrados.' : '';
+  return { contatos: valor ?? [], aviso: erro || vazia };
 }
 
 /**
  * Caixa "Adicionar da lista…" embaixo do Para / Cc: escolhe um e-mail cadastrado e ele entra no campo.
- * O campo continua livre para escrever à mão. Sem nada cadastrado, não aparece.
+ * O campo continua livre para escrever à mão. Sem nada cadastrado, mostra o aviso (se vier).
  */
-export function EscolherContato(p: { campo: string; valor: string; contatos: ContatoEmail[]; aoEscolher: (novo: string) => void }) {
-  if (!p.contatos.length) return null;
+export function EscolherContato(p: { campo: string; valor: string; contatos: ContatoEmail[]; aviso?: string; aoEscolher: (novo: string) => void }) {
+  if (!p.contatos.length) return p.aviso ? <p className="pendente-detalhe">{p.aviso}</p> : null;
   const ja = new Set(listaEmails(p.valor));
   return (
     <select

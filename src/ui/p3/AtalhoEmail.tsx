@@ -87,7 +87,7 @@ function FormAtalho(
     anexarPlanilha: Boolean(p.planilha),
   }));
   const [erros, setErros] = useState<ErrosEmail>({});
-  const contatos = useContatosEmail();
+  const { contatos, aviso: avisoContatos } = useContatosEmail();
   const [arquivos, setArquivos] = useState<File[]>([]);
   const [confirmar, setConfirmar] = useState(false);
   const [enviando, setEnviando] = useState(false);
@@ -176,7 +176,7 @@ function FormAtalho(
       <Campo rotulo="Para" obrigatorio erro={erros.para}>
         <input type="text" inputMode="email" autoComplete="off" value={dados.para} placeholder="cpam11…@policiamilitar.sp.gov.br" onChange={(e) => mudar('para', e.target.value)} />
       </Campo>
-      <EscolherContato campo="Para" valor={dados.para} contatos={contatos} aoEscolher={(v) => mudar('para', v)} />
+      <EscolherContato campo="Para" valor={dados.para} contatos={contatos} aviso={avisoContatos} aoEscolher={(v) => mudar('para', v)} />
       <Campo rotulo="Cc" erro={erros.cc}>
         <input type="text" inputMode="email" autoComplete="off" value={dados.cc} onChange={(e) => mudar('cc', e.target.value)} />
       </Campo>

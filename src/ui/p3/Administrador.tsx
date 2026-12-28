@@ -43,6 +43,7 @@ import { db as dbPrincipal } from '../../lib/firebase';
 import { AdminProducao } from './AdminProducao';
 import { AdminSaude } from './AdminSaude';
 import { AdminAcessos } from './AdminAcessos';
+import { AdminContatosEmail } from './AdminContatosEmail';
 import { AdminEmailsBloqueados } from './AdminEmailsBloqueados';
 import { AdminModelosEmail } from './AdminModelosEmail';
 import { cutucarMotor } from '../../lib/motor';
@@ -60,13 +61,14 @@ function motivo(falha: unknown): string {
   return `Erro: ${codigo || (falha as Error)?.message || 'desconhecido'}.`;
 }
 
-type SubAbaAdmin = 'numeracao' | 'acessos' | 'listas' | 'assinaturas' | 'modelosEmail' | 'bloqueados' | 'producao' | 'saude' | 'zerar';
+type SubAbaAdmin = 'numeracao' | 'acessos' | 'listas' | 'assinaturas' | 'contatosEmail' | 'modelosEmail' | 'bloqueados' | 'producao' | 'saude' | 'zerar';
 
 const SUBABAS: { id: SubAbaAdmin; href: string; rotulo: string }[] = [
   { id: 'numeracao', href: '#/admin', rotulo: 'Numeração' },
   { id: 'acessos', href: '#/admin/acessos', rotulo: 'Acessos' },
   { id: 'listas', href: '#/admin/listas', rotulo: 'Listas do numerador' },
   { id: 'assinaturas', href: '#/admin/assinaturas', rotulo: 'Assinaturas de e-mail' },
+  { id: 'contatosEmail', href: '#/admin/emails-cadastrados', rotulo: 'E-mails cadastrados' },
   { id: 'modelosEmail', href: '#/admin/modelos-email', rotulo: 'Modelos de e-mail' },
   { id: 'bloqueados', href: '#/admin/emails-bloqueados', rotulo: 'E-mails bloqueados' },
   { id: 'producao', href: '#/admin/producao', rotulo: 'Pré-preenchimento' },
@@ -78,6 +80,7 @@ export function subAbaAdmin(rota: string): SubAbaAdmin {
   if (rota === '#/admin/acessos') return 'acessos';
   if (rota === '#/admin/listas') return 'listas';
   if (rota === '#/admin/assinaturas') return 'assinaturas';
+  if (rota === '#/admin/emails-cadastrados') return 'contatosEmail';
   if (rota === '#/admin/modelos-email') return 'modelosEmail';
   if (rota === '#/admin/emails-bloqueados') return 'bloqueados';
   if (rota === '#/admin/zerar') return 'zerar';
@@ -126,6 +129,7 @@ function ConteudoAdmin({ db, ativa }: { db: Firestore; ativa: SubAbaAdmin }) {
   if (ativa === 'producao') return <AdminProducao db={db} />;
   if (ativa === 'saude') return <AdminSaude db={db} />;
   if (ativa === 'acessos') return <AdminAcessos db={db} />;
+  if (ativa === 'contatosEmail') return <AdminContatosEmail db={db} />;
   if (ativa === 'modelosEmail') return <AdminModelosEmail db={db} />;
   if (ativa === 'bloqueados') return <AdminEmailsBloqueados db={db} />;
   if (ativa === 'assinaturas') return <Assinaturas db={db} responsaveis={conhecidos(listas.valor ?? listasPadrao(), 'responsaveis')} />;
