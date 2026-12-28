@@ -226,7 +226,7 @@ test('Administrador cadastra e-mails; no e-mail a pessoa escolhe da lista ou esc
   await irPara(page, /Administrador/);
   await page.getByLabel(/Senha do Administrador/).fill(SENHA_TESTE);
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
-  await page.getByRole('navigation', { name: 'Administrador' }).getByRole('link', { name: 'Modelos de e-mail' }).click();
+  await page.getByRole('navigation', { name: 'Administrador' }).getByRole('link', { name: 'E-mails cadastrados' }).click();
 
   const cadastro = page.getByRole('region', { name: 'E-mails cadastrados' });
   await cadastro.getByRole('button', { name: '+ Novo e-mail' }).click();
@@ -275,7 +275,7 @@ test('Administrador cadastra e-mails; no e-mail a pessoa escolhe da lista ou esc
   await irPara(page, /Administrador/);
   await page.getByLabel(/Senha do Administrador/).fill(SENHA_TESTE);
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
-  await page.getByRole('navigation', { name: 'Administrador' }).getByRole('link', { name: 'Modelos de e-mail' }).click();
+  await page.getByRole('navigation', { name: 'Administrador' }).getByRole('link', { name: 'E-mails cadastrados' }).click();
   page.once('dialog', (d) => void d.accept());
   await cadastro.locator('.item-contato', { hasText: nome }).getByRole('button', { name: 'Excluir' }).click();
   await expect(cadastro.getByRole('status')).toHaveText('E-mail excluído.');
