@@ -17,7 +17,7 @@ test('aba Administrador: senha própria, sub-abas e manutenção das listas do n
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
 
   const subabas = page.getByRole('navigation', { name: 'Administrador' });
-  await expect(subabas.getByRole('link')).toHaveText(['Numeração', 'Acessos', 'Listas do numerador', 'Assinaturas de e-mail', 'E-mails cadastrados', 'Modelos de e-mail', 'E-mails bloqueados', 'Pré-preenchimento', 'Saúde do portal', 'Zerar portal']);
+  await expect(subabas.getByRole('link')).toHaveText(['Numeração', 'Acessos', 'Listas do numerador', 'Assinaturas de e-mail', 'Destinatários', 'E-mails cadastrados', 'Modelos de e-mail', 'E-mails bloqueados', 'Pré-preenchimento', 'Saúde do portal', 'Zerar portal']);
   await expect(page.getByRole('heading', { name: 'Numeração' })).toBeVisible();
   expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
 

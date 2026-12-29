@@ -185,7 +185,7 @@ deixam essa conta **mudar contador** (a P/3 só avança de 1 em 1 ao cadastrar) 
 
 - **Numeração**: mostra os contadores e define o último número usado de qualquer um (geral ou de um tipo no ano).
   Voltar para um número menor pede confirmação.
-- Sub-abas: **Numeração**, **Listas do numerador**, **E-mails cadastrados** (destinatários para escolher no Para e no Cc) e **Zerar portal** (trocar de sub-aba não pede a senha de novo).
+- Sub-abas: **Numeração**, **Listas do numerador**, **Destinatários** (opções de um toque do "Ao"), **E-mails cadastrados** (endereços para escolher no Para e no Cc) e **Zerar portal** (trocar de sub-aba não pede a senha de novo).
 - **Listas do numerador**: as opções do cadastro de demanda (tipo de saída, categoria, responsável, origem e meio de
   saída), em `config/listas`. Incluir, **retirar** (sai só das demandas novas; as antigas continuam com o item e dá para
   **reativar**) e mudar a ordem (↑ ↓). Itens com 🔒 são usados pelo sistema e não saem (ex.: Operações Policiais,

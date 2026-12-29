@@ -25,6 +25,7 @@ import { useListas } from '../../lib/useListas';
 import { Campo } from '../Campo';
 import { EditorTexto } from './EditorTexto';
 import { EscolherContato, useContatosEmail } from './EscolherContato';
+import { EscolherDestinatario } from './EscolherDestinatario';
 
 type Props = {
   atalho: TipoAtalho;
@@ -185,6 +186,7 @@ function FormAtalho(
       <Campo rotulo="Ao" obrigatorio erro={erros.ao}>
         <input type="text" value={dados.ao} onChange={(e) => mudar('ao', e.target.value)} />
       </Campo>
+      <EscolherDestinatario valor={dados.ao} aoEscolher={(v) => mudar('ao', v)} />
       <Campo rotulo="Assunto" obrigatorio erro={erros.assunto}>
         <input type="text" value={dados.assunto} onChange={(e) => mudar('assunto', e.target.value)} />
       </Campo>

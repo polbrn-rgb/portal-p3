@@ -42,6 +42,7 @@ import { Campo } from '../Campo';
 import { EditorTexto } from './EditorTexto';
 import { HistoricoEmails } from './AtalhoEmail';
 import { EscolherContato, useContatosEmail } from './EscolherContato';
+import { EscolherDestinatario } from './EscolherDestinatario';
 
 // E-mail pelo Numerador: responder / encaminhar o e-mail que chegou ou escrever um novo, com texto pronto (modelo).
 // Fica fechado até a P/3 escolher; ao salvar a demanda, o e-mail vai para a fila do motor com o nº dela.
@@ -308,7 +309,7 @@ function Compor(
     // Trocar de modelo troca o texto; "Sem modelo" deixa o texto como está, para escrever.
     mudarRascunho((a) =>
       m
-        ? { ...a, modeloId: id, fonte: { ao: m.ao, corpo: m.corpo }, preenchido: { ao: '', corpo: '' }, dados: { ...a.dados, ao: '', corpo: '' } }
+        ? { ...a, modeloId: id, fonte: { ao: m.ao, corpo: m.corpo }, preenchido: { ao: '', corpo: '' }, dados: { ...a.dados, ao: !m.ao && a.dados.ao !== a.preenchido.ao ? a.dados.ao : '', corpo: '' } }
         : { ...a, modeloId: '', fonte: null },
     );
   }
@@ -348,6 +349,7 @@ function Compor(
       <Campo rotulo="Ao" obrigatorio erro={p.erros.ao}>
         <input type="text" value={r.dados.ao} placeholder="Ao Sr. Cmt CPA M-11" onChange={(e) => mudar('ao', e.target.value)} />
       </Campo>
+      <EscolherDestinatario valor={r.dados.ao} aoEscolher={(v) => mudar('ao', v)} />
       <EditorTexto rotulo="Texto" obrigatorio erro={p.erros.corpo} valor={r.dados.corpo} aoMudar={(v) => mudar('corpo', v)} linhas={5} />
       <p className="ajuda-pendentes">
         O texto já vem com os dados da demanda e pode ser editado.{r.extra ? '' : ' O assunto é a Demanda (resumo).'}

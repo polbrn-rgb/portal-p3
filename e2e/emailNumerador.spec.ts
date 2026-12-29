@@ -285,6 +285,52 @@ test('Administrador cadastra e-mails; no e-mail a pessoa escolhe da lista ou esc
   await expect(cadastro.getByText(grupo)).toHaveCount(0);
 });
 
+test('Administrador cadastra destinatários; no e-mail um toque preenche o "Ao"', async ({ page }, info) => {
+  await assinaturas();
+  const marca = `${info.project.name} ${Date.now()}`;
+  const gt = `Ao Sr. Cmt do CPA M-11 (Via GT) ${marca}`;
+  const secop = `Ao Sr. Cmt do CPA M-11 (Via Secop) ${marca}`;
+  await entrar(page, 'p3', SENHA_TESTE);
+  await irPara(page, /Administrador/);
+  await page.getByLabel(/Senha do Administrador/).fill(SENHA_TESTE);
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Administrador' }).getByRole('link', { name: 'Destinatários' }).click();
+  const cadastro = page.getByRole('region', { name: 'Destinatários' });
+  for (const d of [gt, `${secop} x`]) {
+    await cadastro.getByLabel(/^Novo destinatário/).last().fill(d);
+    await cadastro.getByRole('button', { name: 'Salvar destinatário' }).click();
+    await expect(cadastro.locator('.item-contato', { hasText: d })).toBeVisible();
+  }
+  // Repetido avisa; editar troca o texto.
+  await cadastro.getByLabel(/^Novo destinatário/).last().fill(gt);
+  await cadastro.getByRole('button', { name: 'Salvar destinatário' }).click();
+  await expect(cadastro.getByText('Esse destinatário já está na lista.')).toBeVisible();
+  await cadastro.locator('.item-contato', { hasText: secop }).getByRole('button', { name: 'Editar' }).click();
+  const edicao = cadastro.getByRole('form', { name: 'Editar destinatário' });
+  await edicao.getByRole('textbox').fill(secop);
+  await edicao.getByRole('button', { name: 'Salvar destinatário' }).click();
+  await expect(cadastro.getByText(secop, { exact: true })).toBeVisible();
+  expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
+
+  await page.evaluate(() => (window.location.hash = '#/nova'));
+  await page.getByLabel('Demanda (resumo)').fill('Teste de destinatário');
+  await page.getByRole('group', { name: 'E-mail', exact: true }).getByRole('button', { name: /Novo e-mail/ }).click();
+  const compor = page.getByRole('group', { name: 'Novo e-mail' });
+  const ao = compor.getByRole('textbox', { name: /^Ao/ });
+  await compor.getByRole('button', { name: gt }).click();
+  await expect(ao).toHaveValue(gt);
+  await compor.getByRole('button', { name: secop }).click();
+  await expect(ao).toHaveValue(secop);
+  await expect(compor.getByRole('button', { name: secop })).toHaveAttribute('aria-pressed', 'true');
+  // Trocar para um modelo sem "Ao" próprio não apaga o destinatário escolhido.
+  await compor.getByLabel('Modelo').selectOption('');
+  await compor.getByLabel('Modelo').selectOption({ label: 'Mensagem padrão' });
+  await expect(ao).toHaveValue(secop);
+  expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
+
+  await admin().doc('config/contatosEmail').update({ destinatarios: FieldValue.arrayRemove(gt, secop) });
+});
+
 test('Administrador bloqueia e desbloqueia remetentes das Demandas Pendentes', async ({ page }, info) => {
   const a = `bloq.${info.project.name}.${Date.now()}@loja.com`;
   const dominio = `@${info.project.name}${Date.now()}.com`;
