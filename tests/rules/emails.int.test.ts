@@ -12,6 +12,7 @@ import {
   salvarModelosEmail,
   alterarModelosEmail,
   alterarContatosEmail,
+  alterarDestinatarios,
   alterarEmailsBloqueados,
   observarContatosEmail,
   ultimosEnderecos,
@@ -240,6 +241,13 @@ describe('E-mails cadastrados', () => {
       { id: 'b', nome: 'Batalhão', email: 'btl@policiamilitar.sp.gov.br' },
       { id: 'a', nome: 'CPA M-11', email: 'cpam11@policiamilitar.sp.gov.br' },
     ]);
+    // Destinatários do "Ao" no mesmo documento: uma lista não apaga a outra; a P/3 não muda.
+    await alterarDestinatarios(admin, (l) => [...l, 'Ao Sr. Cmt do CPA M-11 (Via GT)']);
+    await alterarContatosEmail(admin, (l) => l.filter((x) => x.id !== 'b'));
+    const salvo = (await getDoc(doc(admin, 'config', 'contatosEmail'))).data();
+    expect(salvo?.destinatarios).toEqual(['Ao Sr. Cmt do CPA M-11 (Via GT)']);
+    expect(salvo?.itens).toHaveLength(1);
+    await assertFails(alterarDestinatarios(p3, () => []));
     await assertFails(alterarContatosEmail(p3, () => []));
     await assertFails(setDoc(doc(p3, 'config', 'contatosEmail'), { itens: [] }));
     const cia = como('conta-1cia', { perfil: 'unidade', unidade: '1cia' });

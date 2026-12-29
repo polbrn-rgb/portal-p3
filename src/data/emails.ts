@@ -17,6 +17,7 @@ import {
 import type { DadosDemanda } from '../domain/demanda';
 import { hojeISO } from '../domain/datas';
 import { contatosDe, normalizarContato, type ContatoEmail } from '../domain/contatoEmail';
+import { destinatariosDe } from '../domain/destinatario';
 import { bloqueadosDe, liberadosDepois } from '../domain/emailBloqueado';
 import { aplicarModelo, assuntoDoEmail, limitarAssunto, modelosDe, trocarNumeroProvisorio, type ModeloEmail, type ModoEmail } from '../domain/modeloEmail';
 import {
@@ -271,7 +272,24 @@ export async function alterarContatosEmail(db: Firestore, mudar: (atual: Contato
   await runTransaction(db, async (tx) => {
     const s = await tx.get(ref);
     const itens = mudar(contatosDe(s.exists() ? s.data() : undefined)).map(normalizarContato);
-    tx.set(ref, { itens, atualizadoEm: serverTimestamp() });
+    // merge: os destinatários do "Ao" ficam no mesmo documento.
+    tx.set(ref, { itens, atualizadoEm: serverTimestamp() }, { merge: true });
+  });
+}
+
+// ---------- Destinatários do "Ao" (config/contatosEmail, campo destinatarios): o Administrador grava; a P/3 só lê ----------
+
+export function observarDestinatarios(db: Firestore, ok: (l: string[]) => void, erro: (e: Error) => void): () => void {
+  return onSnapshot(doc(db, 'config', 'contatosEmail'), (s) => ok(destinatariosDe(s.exists() ? s.data() : undefined)), erro);
+}
+
+/** Muda a lista a partir do que está no banco agora, sem mexer nos e-mails cadastrados. */
+export async function alterarDestinatarios(db: Firestore, mudar: (atual: string[]) => string[]): Promise<void> {
+  const ref = doc(db, 'config', 'contatosEmail');
+  await runTransaction(db, async (tx) => {
+    const s = await tx.get(ref);
+    const destinatarios = mudar(destinatariosDe(s.exists() ? s.data() : undefined));
+    tx.set(ref, { destinatarios, atualizadoEm: serverTimestamp() }, { merge: true });
   });
 }
 

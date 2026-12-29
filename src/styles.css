@@ -4406,3 +4406,33 @@ li.agenda-linha {
   outline: 2px solid var(--cor-primaria);
   outline-offset: 2px;
 }
+
+/* Destinatários cadastrados: um toque preenche o "Ao". No celular ocupam a linha toda, com texto quebrando. */
+.opcoes-destinatario {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.opcoes-destinatario button {
+  flex: 1 1 260px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #c5ccd6;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--cor-secundaria);
+  font: inherit;
+  font-size: 0.95rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.opcoes-destinatario button[aria-pressed='true'] {
+  border-color: var(--cor-secundaria);
+  background: var(--cor-secundaria);
+  color: #fff;
+}
