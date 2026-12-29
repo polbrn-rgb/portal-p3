@@ -463,7 +463,7 @@ export function itensDoCfp(missoes: MissaoCfp[], de: string, ate: string, editad
     }));
 }
 
-/** Dia inteiro primeiro (os mais longos antes), depois pela hora; empate pelo título. */
+/** Dia inteiro primeiro (os mais longos antes), depois pela hora de início e de término; empate pelo título. */
 export function ordenarItens(itens: ItemAgenda[]): ItemAgenda[] {
   return itens.slice().sort((a, b) => {
     if (a.diaInteiro !== b.diaInteiro) return a.diaInteiro ? -1 : 1;
@@ -474,46 +474,13 @@ export function ordenarItens(itens: ItemAgenda[]): ItemAgenda[] {
       if (da !== dbb) return dbb - da;
     }
     if (a.horaInicio !== b.horaInicio) return a.horaInicio < b.horaInicio ? -1 : 1;
+    if (a.horaFim !== b.horaFim) return a.horaFim < b.horaFim ? -1 : 1;
     return a.titulo.localeCompare(b.titulo, 'pt-BR');
   });
 }
 
 export function itensDoDia(itens: ItemAgenda[], dia: string): ItemAgenda[] {
   return ordenarItens(itens.filter((i) => i.inicio <= dia && i.fim >= dia));
-}
-
-export type Posicionado = { item: ItemAgenda; topo: number; altura: number; coluna: number; colunas: number };
-
-const MINIMO_MIN = 20; // evento curto ainda dá para tocar
-
-/** Visão Dia/Semana: eventos com hora que se sobrepõem ficam lado a lado (como no Google). */
-export function posicionarNoDia(itens: ItemAgenda[]): Posicionado[] {
-  const comHora = itens
-    .filter((i) => !i.diaInteiro)
-    .map((item) => {
-      const ini = minutos(item.horaInicio);
-      const fim = Math.max(minutos(item.horaFim), ini + MINIMO_MIN);
-      return { item, ini, fim };
-    })
-    .sort((a, b) => a.ini - b.ini || b.fim - a.fim);
-  const saida: Posicionado[] = [];
-  let grupo: { item: ItemAgenda; ini: number; fim: number; coluna: number }[] = [];
-  let fimGrupo = -1;
-  const fechar = () => {
-    const colunas = grupo.reduce((m, g) => Math.max(m, g.coluna + 1), 0);
-    for (const g of grupo) saida.push({ item: g.item, topo: g.ini, altura: g.fim - g.ini, coluna: g.coluna, colunas });
-    grupo = [];
-  };
-  for (const atual of comHora) {
-    if (grupo.length && atual.ini >= fimGrupo) fechar();
-    const ocupadas = new Set(grupo.filter((g) => g.fim > atual.ini).map((g) => g.coluna));
-    let coluna = 0;
-    while (ocupadas.has(coluna)) coluna++;
-    grupo.push({ ...atual, coluna });
-    fimGrupo = Math.max(fimGrupo, atual.fim);
-  }
-  if (grupo.length) fechar();
-  return saida;
 }
 
 /** "09:00 – 10:30" ou "Dia inteiro" / "18/11 – 20/11". */

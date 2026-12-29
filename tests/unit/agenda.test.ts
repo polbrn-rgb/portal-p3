@@ -15,7 +15,6 @@ import {
   normalizarCompromisso,
   ocorrencias,
   periodoDaVisao,
-  posicionarNoDia,
   quandoDoItem,
   SEM_FIM,
   somarMeses,
@@ -233,19 +232,9 @@ describe('na tela', () => {
     expect(itensDoDia(lista, HOJE).map((i) => i.chave)).toEqual(['semana', 'prazo', 'manha', 'tarde']);
   });
 
-  test('eventos que se sobrepõem ficam lado a lado; os que não, ocupam a largura toda', () => {
-    const p = posicionarNoDia([
-      item('a', { horaInicio: '09:00', horaFim: '11:00' }),
-      item('b', { horaInicio: '10:00', horaFim: '10:30' }),
-      item('c', { horaInicio: '10:45', horaFim: '11:30' }),
-      item('d', { horaInicio: '13:00', horaFim: '14:00' }),
-      item('inteiro', { diaInteiro: true }),
-    ]);
-    const por = Object.fromEntries(p.map((x) => [x.item.chave, x]));
-    expect(Object.keys(por)).toHaveLength(4);
-    expect([por.a.coluna, por.b.coluna, por.c.coluna]).toEqual([0, 1, 1]);
-    expect([por.a.colunas, por.b.colunas, por.c.colunas]).toEqual([2, 2, 2]);
-    expect(por.d).toMatchObject({ coluna: 0, colunas: 1, topo: 13 * 60, altura: 60 });
+  test('mesma hora de início: o que termina antes vem primeiro', () => {
+    const lista = [item('a', { horaFim: '12:00' }), item('b', { horaFim: '09:30' }), item('c', { horaInicio: '08:00', horaFim: '18:00' })];
+    expect(itensDoDia(lista, HOJE).map((i) => i.chave)).toEqual(['c', 'b', 'a']);
   });
 
   test('texto do horário', () => {

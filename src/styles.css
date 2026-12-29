@@ -3180,7 +3180,6 @@ fieldset:has(> .erro-campo) > legend {
 
 .concluido .agenda-chip-titulo,
 .agenda-chip.concluido,
-.agenda-evento.concluido strong,
 .agenda-linha.concluido .agenda-linha-titulo,
 h3.concluido {
   text-decoration: line-through;
@@ -3254,67 +3253,62 @@ li.agenda-linha {
   overflow-wrap: anywhere;
 }
 
-/* Dia e Semana */
-.agenda-horas {
-  /* A largura da grade (7 dias no celular) não empurra a página para o lado. */
-  contain: inline-size;
-  width: 100%;
+/* Dia e Semana: listas por horário (no celular a semana empilha os dias; no computador, 7 colunas) */
+.agenda-dias {
+  display: grid;
+  gap: 8px;
+}
+
+.agenda-dia {
+  min-width: 0;
+  padding: 8px;
   background: #fff;
   border-radius: var(--raio);
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
-  max-height: 70dvh;
-  overflow: auto;
-  overscroll-behavior: contain;
 }
 
-.agenda-horas-conteudo {
-  --coluna-horas: 48px;
-  position: relative;
+.agenda-dia .vazio {
+  margin: 4px 0;
+  font-size: 0.85rem;
 }
 
-/* 7 dias no celular: rola para o lado só dentro da grade (a página não). */
-.agenda-horas.semana .agenda-horas-conteudo {
-  min-width: 600px;
+.agenda-dia .agenda-linha {
+  background: var(--c-claro);
 }
 
-.agenda-horas-topo {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  background: #fff;
-  display: grid;
-  grid-template-columns: var(--coluna-horas) repeat(var(--dias), minmax(0, 1fr));
-  border-bottom: 1px solid #d6dae1;
+.agenda-dia-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
 }
 
-.agenda-canto {
-  position: sticky;
-  left: 0;
-  background: #fff;
-  z-index: 1;
-}
-
-.agenda-rotulo-inteiro {
-  font-size: 0.65rem;
-  color: var(--cor-suave);
-  text-align: right;
-  padding: 6px 6px 0 0;
-}
-
-.agenda-cabeca-dia {
+.agenda-cabeca-dia,
+.agenda-novo-no-dia {
   font: inherit;
   border: 0;
   background: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 6px 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
   cursor: pointer;
   color: var(--cor-texto);
 }
 
+.agenda-novo-no-dia {
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--cor-secundaria);
+}
+
+.agenda-cabeca-dia {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .agenda-cabeca-dia span {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: var(--cor-suave);
 }
@@ -3328,103 +3322,13 @@ li.agenda-linha {
   border-radius: 50%;
 }
 
-.agenda-cabeca-dia.hoje span {
+.agenda-dia.hoje .agenda-cabeca-dia span {
   color: var(--cor-destaque);
 }
 
-.agenda-cabeca-dia.hoje strong {
+.agenda-dia.hoje .agenda-cabeca-dia strong {
   background: var(--cor-destaque);
   color: #fff;
-}
-
-.agenda-dia-inteiro {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 2px;
-  min-height: 26px;
-  border-left: 1px solid #e6e8ec;
-  min-width: 0;
-}
-
-.agenda-horas-corpo {
-  position: relative;
-  display: grid;
-  grid-template-columns: var(--coluna-horas) repeat(var(--dias), minmax(0, 1fr));
-  background-image: repeating-linear-gradient(to bottom, #eceef1 0 1px, transparent 1px 48px);
-}
-
-.agenda-coluna-horas {
-  position: sticky;
-  left: 0;
-  z-index: 2;
-  background: #fff;
-}
-
-.agenda-coluna-horas span {
-  position: absolute;
-  right: 6px;
-  transform: translateY(-50%);
-  font-size: 0.65rem;
-  color: var(--cor-suave);
-}
-
-.agenda-coluna-dia {
-  position: relative;
-  border-left: 1px solid #e6e8ec;
-  cursor: pointer;
-  min-width: 0;
-}
-
-.agenda-evento {
-  font: inherit;
-  position: absolute;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  overflow: hidden;
-  padding: 2px 6px;
-  border: 1px solid #fff;
-  border-radius: 6px;
-  background: var(--c);
-  color: #fff;
-  font-size: 0.75rem;
-  line-height: 1.25;
-  text-align: left;
-  cursor: pointer;
-}
-
-.agenda-evento strong {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.agenda-evento span {
-  opacity: 0.9;
-}
-
-.agenda-agora {
-  position: absolute;
-  left: 0;
-  right: 0;
-  z-index: 2;
-  height: 2px;
-  background: var(--cor-destaque);
-  pointer-events: none;
-}
-
-.agenda-agora::before {
-  content: '';
-  position: absolute;
-  left: -5px;
-  top: -4px;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--cor-destaque);
 }
 
 /* Detalhe e formulário */
@@ -3575,17 +3479,25 @@ li.agenda-linha {
     font-size: 0.75rem;
   }
 
-  .agenda-horas {
-    max-height: calc(100dvh - 260px);
-    min-height: 420px;
+  .agenda-dias.semana {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
   }
 
-  .agenda-horas.semana .agenda-horas-conteudo {
+  .agenda-dias.semana .agenda-dia {
+    padding: 4px;
+  }
+
+  .agenda-dias.semana .agenda-linha {
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px;
+    font-size: 0.8rem;
+  }
+
+  .agenda-dias.semana .agenda-linha-quando {
     min-width: 0;
-  }
-
-  .agenda-horas-conteudo {
-    --coluna-horas: 60px;
+    font-size: 0.75rem;
   }
 
   .agenda-form {

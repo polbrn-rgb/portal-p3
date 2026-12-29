@@ -78,6 +78,31 @@ test('Agenda: criar, ver no Mês/Semana/Dia, editar e excluir evento', async ({ 
   await expect(evento(page, titulo)).toHaveCount(0);
 });
 
+test('Agenda: Dia e Semana mostram os eventos por ordem de horário, sem a grade de horas', async ({ page }, info) => {
+  const base = `Ordem ${info.project.name} ${Date.now()}`;
+  await entrar(page, 'p3', SENHA_TESTE);
+  await irPara(page, 'Agenda');
+  await page.getByRole('tab', { name: 'Dia' }).click();
+  // Lançados fora de ordem, pelo + do dia: já vem com horário (sem "Dia inteiro").
+  for (const [nome, das, ate] of [['tarde', '15:00', '16:00'], ['manhã', '08:00', '09:30'], ['almoço', '12:00', '13:00']]) {
+    await page.getByRole('button', { name: /^Novo evento em / }).click();
+    const form = page.getByRole('dialog', { name: 'Novo evento' });
+    await expect(form.getByLabel('Dia inteiro')).not.toBeChecked();
+    await form.getByLabel(/^Título/).fill(`${base} ${nome}`);
+    await form.getByLabel(/^Das/).fill(das);
+    await form.getByLabel(/^Até/).fill(ate);
+    await form.getByRole('button', { name: 'Salvar' }).click();
+    await expect(form).toHaveCount(0);
+  }
+  const emOrdem = [/^08:00 – 09:30.*manhã$/, /^12:00 – 13:00.*almoço$/, /^15:00 – 16:00.*tarde$/];
+  for (const visao of ['Dia', 'Semana']) {
+    await page.getByRole('tab', { name: visao }).click();
+    await expect(page.locator('.agenda-dia')).toHaveCount(visao === 'Dia' ? 1 : 7);
+    await expect(page.locator('.agenda-dia.hoje .agenda-linha', { hasText: base })).toHaveText(emOrdem);
+    expect(await sobraLateral(page)).toBeLessThanOrEqual(0);
+  }
+});
+
 test('Agenda e Numerador: o prazo da demanda aparece na agenda e a demanda agenda evento ligado a ela', async ({ page }, info) => {
   const assunto = `Prazo agenda ${info.project.name} ${Date.now()}`;
   await entrar(page, 'p3', SENHA_TESTE);

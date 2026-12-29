@@ -320,7 +320,8 @@ histórico das demandas.
   dia inteiro (pode ter vários dias) ou com horário, repetição (todo dia/semana/mês/ano, com "até" opcional), local,
   descrição, cor e o **nº da demanda do Numerador** (opcional; liga o evento à demanda). No Mês, clicar num dia o
   seleciona (no celular os eventos do dia aparecem embaixo da grade) e o duplo clique cria evento de dia inteiro; no
-  Dia/Semana, clicar num horário cria o evento naquela hora. Excluir pede confirmação (evento que se repete: "só este
+  Dia/Semana cada dia é uma lista: primeiro o que não tem horário (prazos do Numerador e dia inteiro), depois os eventos
+  por ordem de horário (das … até …); o **+** do dia cria evento com horário nele. Excluir pede confirmação (evento que se repete: "só este
   dia" ou "toda a série"). Fica gravado quem lançou/alterou (login individual). Eventos em `agenda` (só a P/3).
   **Integração com o Numerador** (só leitura, muda-se pela demanda): **Prazo CPA**, **Prazo Cia** e **Início/Término
   Btl** das demandas aparecem sozinhos, com link para abrir a demanda (concluída aparece riscada; excluída some). Na

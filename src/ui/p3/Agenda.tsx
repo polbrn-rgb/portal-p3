@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   atualizarCompromisso,
   buscarDemandaPorNumero,
@@ -35,7 +35,6 @@ import {
   mesmoMes,
   minutos,
   periodoDaVisao,
-  posicionarNoDia,
   quandoDoItem,
   REPETICOES,
   tituloDoPeriodo,
@@ -60,8 +59,6 @@ import { useAoVivo } from '../../lib/useAoVivo';
 import { Campo } from '../Campo';
 import { Mensagem } from '../Mensagem';
 
-const HORA_PX = 48;
-const HORAS = Array.from({ length: 24 }, (_, h) => h);
 const MAX_CHIPS_MES = 3;
 
 function lerGuardado<T>(chave: string, padrao: T, valido: (v: unknown) => v is T): T {
@@ -233,12 +230,12 @@ export function Agenda({ rota, dono = 'p3', prazos = [] }: { rota: string; dono?
           aoAbrir={setAberto}
         />
       ) : (
-        <VisaoHoras
+        <VisaoDias
           dias={visao === 'dia' ? [dia] : diasDaSemana(dia)}
           hoje={hoje}
           itens={itens}
           aoAbrirDia={abrirDia}
-          aoNovo={novo}
+          aoNovoComHora={novoComHora}
           aoAbrir={setAberto}
         />
       )}
@@ -269,11 +266,11 @@ type PropsVisao = {
   hoje: string;
   itens: ItemAgenda[];
   aoAbrirDia: (dia: string) => void;
-  aoNovo: (dia: string, hora?: number) => void;
+  aoNovoComHora: (dia: string) => void;
   aoAbrir: (i: ItemAgenda) => void;
 };
 
-function Chip({ item, aoAbrir, curto = false }: { item: ItemAgenda; aoAbrir: (i: ItemAgenda) => void; curto?: boolean }) {
+function Chip({ item, aoAbrir }: { item: ItemAgenda; aoAbrir: (i: ItemAgenda) => void }) {
   return (
     <button
       type="button"
@@ -285,7 +282,7 @@ function Chip({ item, aoAbrir, curto = false }: { item: ItemAgenda; aoAbrir: (i:
         aoAbrir(item);
       }}
     >
-      {!item.diaInteiro && !curto && <span className="agenda-chip-hora">{item.horaInicio}</span>}
+      {!item.diaInteiro && <span className="agenda-chip-hora">{item.horaInicio}</span>}
       <span className="agenda-chip-titulo">{item.titulo}</span>
     </button>
   );
@@ -300,9 +297,8 @@ function VisaoMes({
   aoNovo,
   aoNovoComHora,
   aoAbrir,
-}: PropsVisao & { dia: string; aoSelecionar: (d: string) => void; aoNovoComHora: (d: string) => void }) {
+}: PropsVisao & { dia: string; aoSelecionar: (d: string) => void; aoNovo: (d: string) => void }) {
   const grade = gradeDoMes(dia);
-  const doSelecionado = itensDoDia(itens, dia);
   return (
     <>
       <div className="agenda-mes" role="grid" aria-label={tituloDoPeriodo('mes', dia)}>
@@ -376,25 +372,7 @@ function VisaoMes({
       {/* No celular os eventos do dia tocado aparecem aqui embaixo (a grade só mostra os pontos coloridos). */}
       <div className="agenda-lista-dia">
         <h3 className="titulo-secao">{dataPorExtenso(dia)}</h3>
-        {doSelecionado.length === 0 ? (
-          <p className="vazio">Nada neste dia.</p>
-        ) : (
-          <ul className="agenda-lista">
-            {doSelecionado.map((i) => (
-              <li key={i.chave}>
-                <button
-                  type="button"
-                  className={`agenda-linha cor-${i.cor}${i.concluido ? ' concluido' : ''}`}
-                  aria-label={`${i.titulo} · ${quandoDoItem(i)}`}
-                  onClick={() => aoAbrir(i)}
-                >
-                  <span className="agenda-linha-quando">{quandoDoItem(i)}</span>
-                  <span className="agenda-linha-titulo">{i.titulo}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <ListaDoDia itens={itensDoDia(itens, dia)} aoAbrir={aoAbrir} />
         <button className="botao secundario" type="button" onClick={() => aoNovoComHora(dia)}>
           + Evento em {formatarData(dia)}
         </button>
@@ -403,102 +381,47 @@ function VisaoMes({
   );
 }
 
-// ---------- Visões Dia e Semana (grade de horas) ----------
+// ---------- Visões Dia e Semana (listas por ordem de horário) ----------
 
-function useAgoraMin(): number {
-  const [agora, setAgora] = useState(() => new Date());
-  useEffect(() => {
-    const t = window.setInterval(() => setAgora(new Date()), 60_000);
-    return () => window.clearInterval(t);
-  }, []);
-  return agora.getHours() * 60 + agora.getMinutes();
+/** Primeiro o que não tem horário (prazos do Numerador, dia inteiro), depois os eventos por ordem de horário. */
+function ListaDoDia({ itens, aoAbrir }: { itens: ItemAgenda[]; aoAbrir: (i: ItemAgenda) => void }) {
+  if (!itens.length) return <p className="vazio">Nada neste dia.</p>;
+  return (
+    <ul className="agenda-lista">
+      {itens.map((i) => (
+        <li key={i.chave}>
+          <button
+            type="button"
+            className={`agenda-linha cor-${i.cor}${i.concluido ? ' concluido' : ''}`}
+            aria-label={`${i.titulo} · ${quandoDoItem(i)}`}
+            onClick={() => aoAbrir(i)}
+          >
+            <span className="agenda-linha-quando">{quandoDoItem(i)}</span>
+            <span className="agenda-linha-titulo">{i.titulo}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
-function VisaoHoras({ dias, hoje, itens, aoAbrirDia, aoNovo, aoAbrir }: PropsVisao & { dias: string[] }) {
-  const rolagem = useRef<HTMLDivElement>(null);
-  const agoraMin = useAgoraMin();
-  useEffect(() => {
-    // Abre já no começo do expediente, como o Google.
-    if (rolagem.current) rolagem.current.scrollTop = 7 * HORA_PX;
-  }, [dias.length]);
-
-  const clicarHora = (d: string) => (e: MouseEvent<HTMLDivElement>) => {
-    const caixa = e.currentTarget.getBoundingClientRect();
-    const hora = Math.floor((e.clientY - caixa.top) / HORA_PX);
-    aoNovo(d, Math.min(Math.max(hora, 0), 23));
-  };
-
+function VisaoDias({ dias, hoje, itens, aoAbrirDia, aoNovoComHora, aoAbrir }: PropsVisao & { dias: string[] }) {
   return (
-    <div className={`agenda-horas ${dias.length === 1 ? 'um-dia' : 'semana'}`} ref={rolagem}>
-      <div className="agenda-horas-conteudo" style={{ '--dias': dias.length } as CSSProperties}>
-        <div className="agenda-horas-topo">
-          <span className="agenda-canto" />
-          {dias.map((d) => (
-            <button
-              key={d}
-              type="button"
-              className={`agenda-cabeca-dia${d === hoje ? ' hoje' : ''}`}
-              aria-label={`Abrir o dia ${formatarData(d)}`}
-              onClick={() => aoAbrirDia(d)}
-            >
+    <div className={`agenda-dias${dias.length > 1 ? ' semana' : ''}`}>
+      {dias.map((d) => (
+        <section key={d} className={`agenda-dia${d === hoje ? ' hoje' : ''}`} aria-label={dataPorExtenso(d)}>
+          <div className="agenda-dia-topo">
+            <button type="button" className="agenda-cabeca-dia" aria-label={`Abrir o dia ${formatarData(d)}`} onClick={() => aoAbrirDia(d)}>
               <span>{DIAS_CURTOS[diaDaSemana(d)]}</span>
               <strong>{Number(d.slice(8))}</strong>
             </button>
-          ))}
-          <span className="agenda-canto agenda-rotulo-inteiro">Dia todo</span>
-          {dias.map((d) => (
-            <div key={d} className="agenda-dia-inteiro">
-              {itensDoDia(itens, d)
-                .filter((i) => i.diaInteiro)
-                .map((i) => (
-                  <Chip key={i.chave} item={i} aoAbrir={aoAbrir} curto />
-                ))}
-            </div>
-          ))}
-        </div>
-
-        <div className="agenda-horas-corpo" style={{ height: 24 * HORA_PX }}>
-          <div className="agenda-coluna-horas" aria-hidden="true">
-            {HORAS.map((h) => (
-              <span key={h} style={{ top: h * HORA_PX }}>
-                {h === 0 ? '' : `${String(h).padStart(2, '0')}:00`}
-              </span>
-            ))}
+            <button type="button" className="agenda-novo-no-dia" aria-label={`Novo evento em ${formatarData(d)}`} onClick={() => aoNovoComHora(d)}>
+              +
+            </button>
           </div>
-          {dias.map((d) => (
-            <div
-              key={d}
-              className="agenda-coluna-dia"
-              data-dia={d}
-              aria-label={`Horários de ${formatarData(d)}`}
-              onClick={clicarHora(d)}
-            >
-              {d === hoje && <span className="agenda-agora" style={{ top: (agoraMin / 60) * HORA_PX }} aria-hidden="true" />}
-              {posicionarNoDia(itensDoDia(itens, d)).map((p) => (
-                <button
-                  key={p.item.chave}
-                  type="button"
-                  className={`agenda-evento cor-${p.item.cor}${p.item.concluido ? ' concluido' : ''}`}
-                  aria-label={`${p.item.titulo} · ${quandoDoItem(p.item)}`}
-                  style={{
-                    top: (p.topo / 60) * HORA_PX,
-                    height: Math.max((p.altura / 60) * HORA_PX - 2, 18),
-                    left: `calc(${(p.coluna / p.colunas) * 100}% + 1px)`,
-                    width: `calc(${100 / p.colunas}% - 3px)`,
-                  }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    aoAbrir(p.item);
-                  }}
-                >
-                  <strong>{p.item.titulo}</strong>
-                  <span>{quandoDoItem(p.item)}</span>
-                </button>
-              ))}
-            </div>
-          ))}
-        </div>
-      </div>
+          <ListaDoDia itens={itensDoDia(itens, d)} aoAbrir={aoAbrir} />
+        </section>
+      ))}
     </div>
   );
 }
